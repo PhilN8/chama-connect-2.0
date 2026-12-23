@@ -1,13 +1,7 @@
 import { Client } from 'pg'
 import { describe, expect, inject, it } from 'vitest'
 
-import {
-  CookieJar,
-  expectClientError,
-  signUp
-  
-} from './helpers'
-import type {HttpResult} from './helpers';
+import { CookieJar, createChama, expectClientError, signUp } from './helpers'
 
 const baseUrl = inject('baseUrl')
 const databaseUrl = inject('databaseUrl')
@@ -21,19 +15,6 @@ async function signedInUser(overrides: Record<string, unknown> = {}) {
   const res = await signUp(j, overrides)
   expect(res.status).toBe(200)
   return j
-}
-
-async function createChama(
-  j: CookieJar,
-  overrides: Record<string, unknown> = {},
-): Promise<HttpResult> {
-  return j.post('/api/chama/create', {
-    name: 'Thika Table Banking',
-    description: 'Weekly savings group',
-    type: 'TABLE_BANKING',
-    minContributionAmount: 500,
-    ...overrides,
-  })
 }
 
 describe('chama creation & memberships (ticket 02)', () => {

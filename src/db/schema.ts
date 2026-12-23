@@ -152,6 +152,46 @@ export const chamaMembership = pgTable(
   ],
 )
 
+export const INVITATION_STATUSES = ['PENDING', 'ACCEPTED', 'EXPIRED'] as const
+export type InvitationStatus = (typeof INVITATION_STATUSES)[number]
+
+export const invitation = pgTable(
+  'invitation',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    chamaId: text('chama_id')
+      .notNull()
+      .references(() => chama.id, { onDelete: 'cascade' }),
+    email: text('email').notNull(),
+    role: text('role').notNull(),
+    status: text('status').notNull().default('PENDING'),
+    invitedById: text('invited_by_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    expiresAt: timestamp('expires_at').notNull(),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    updatedAt: timestamp('updated_at')
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (table) => [
+    check(
+      'invitation_role_check',
+      sql`${table.role} IN ('ADMIN', 'TREASURER', 'SECRETARY', 'MEMBER')`,
+    ),
+    check(
+      'invitation_status_check',
+      sql`${table.status} IN ('PENDING', 'ACCEPTED', 'EXPIRED')`,
+    ),
+    uniqueIndex('invitation_pending_chama_email_unique')
+      .on(table.chamaId, table.email)
+      .where(sql`${table.status} = 'PENDING'`),
+  ],
+)
+
 export const verification = pgTable('verification', {
   id: text('id').primaryKey(),
   identifier: text('identifier').notNull(),

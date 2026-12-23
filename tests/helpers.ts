@@ -68,6 +68,19 @@ export function expectClientError(res: HttpResult, status: number) {
   expect(res.body?.error.length).toBeGreaterThan(0)
 }
 
+export async function createChama(
+  jar: CookieJar,
+  overrides: Record<string, unknown> = {},
+): Promise<HttpResult> {
+  return jar.post('/api/chama/create', {
+    name: 'Thika Table Banking',
+    description: 'Weekly savings group',
+    type: 'TABLE_BANKING',
+    minContributionAmount: 500,
+    ...overrides,
+  })
+}
+
 export async function signUp(
   jar: CookieJar,
   overrides: Record<string, unknown> = {},
