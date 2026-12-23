@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiProfileChangePasswordRouteImport } from './routes/api/profile/change-password'
+import { Route as ApiProfileMeRouteImport } from './routes/api/profile/me'
 import { Route as ApiProfileUpdateRouteImport } from './routes/api/profile/update'
 
 const IndexRoute = IndexRouteImport.update({
@@ -30,6 +31,11 @@ const ApiProfileChangePasswordRoute =
     path: '/api/profile/change-password',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiProfileMeRoute = ApiProfileMeRouteImport.update({
+  id: '/api/profile/me',
+  path: '/api/profile/me',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiProfileUpdateRoute = ApiProfileUpdateRouteImport.update({
   id: '/api/profile/update',
   path: '/api/profile/update',
@@ -40,12 +46,14 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/profile/change-password': typeof ApiProfileChangePasswordRoute
+  '/api/profile/me': typeof ApiProfileMeRoute
   '/api/profile/update': typeof ApiProfileUpdateRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/profile/change-password': typeof ApiProfileChangePasswordRoute
+  '/api/profile/me': typeof ApiProfileMeRoute
   '/api/profile/update': typeof ApiProfileUpdateRoute
 }
 export interface FileRoutesById {
@@ -53,20 +61,30 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/profile/change-password': typeof ApiProfileChangePasswordRoute
+  '/api/profile/me': typeof ApiProfileMeRoute
   '/api/profile/update': typeof ApiProfileUpdateRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
-    '/' | '/api/auth/$' | '/api/profile/change-password' | '/api/profile/update'
+    | '/'
+    | '/api/auth/$'
+    | '/api/profile/change-password'
+    | '/api/profile/me'
+    | '/api/profile/update'
   fileRoutesByTo: FileRoutesByTo
   to:
-    '/' | '/api/auth/$' | '/api/profile/change-password' | '/api/profile/update'
+    | '/'
+    | '/api/auth/$'
+    | '/api/profile/change-password'
+    | '/api/profile/me'
+    | '/api/profile/update'
   id:
     | '__root__'
     | '/'
     | '/api/auth/$'
     | '/api/profile/change-password'
+    | '/api/profile/me'
     | '/api/profile/update'
   fileRoutesById: FileRoutesById
 }
@@ -74,6 +92,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiProfileChangePasswordRoute: typeof ApiProfileChangePasswordRoute
+  ApiProfileMeRoute: typeof ApiProfileMeRoute
   ApiProfileUpdateRoute: typeof ApiProfileUpdateRoute
 }
 
@@ -100,6 +119,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiProfileChangePasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/profile/me': {
+      id: '/api/profile/me'
+      path: '/api/profile/me'
+      fullPath: '/api/profile/me'
+      preLoaderRoute: typeof ApiProfileMeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/profile/update': {
       id: '/api/profile/update'
       path: '/api/profile/update'
@@ -114,6 +140,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiProfileChangePasswordRoute: ApiProfileChangePasswordRoute,
+  ApiProfileMeRoute: ApiProfileMeRoute,
   ApiProfileUpdateRoute: ApiProfileUpdateRoute,
 }
 export const routeTree = rootRouteImport

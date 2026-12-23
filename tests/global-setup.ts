@@ -1,4 +1,5 @@
-import { execFile, spawn, type ChildProcess } from 'node:child_process'
+import { execFile, spawn } from 'node:child_process'
+import type { ChildProcess } from 'node:child_process'
 import { readdir, readFile } from 'node:fs/promises'
 import { createServer } from 'node:net'
 import { join } from 'node:path'
@@ -63,29 +64,44 @@ async function applyMigrations(databaseUrl: string): Promise<void> {
 }
 
 export default async function setup({ provide }: TestProject) {
-  const containerName = `chama-test-${Date.now()}`
-  await execFileAsync('docker', [
-    'run',
-    '-d',
-    '--rm',
-    '--name',
-    containerName,
-    '-e',
-    'POSTGRES_PASSWORD=testpass',
-    '-e',
-    'POSTGRES_DB=chama_test',
-    '-p',
-    '127.0.0.1:0:5432',
-    'postgres:17-alpine',
-  ])
-  const { stdout: portOut } = await execFileAsync('docker', [
-    'port',
-    containerName,
-    '5432/tcp',
-  ])
-  const mapped = portOut.trim().split(':').pop()
-  if (!mapped) throw new Error(`Could not determine mapped port: ${portOut}`)
-  const databaseUrl = `postgresql://postgres:testpass@127.0.0.1:${mapped}/chama_test`
+  // TEST_DATABASE_URL may point at an already-disposable Postgres (db name
+  // must contain "test"); otherwise a throwaway Docker container is created.
+  const externalUrl = process.env.TEST_DATABASE_URL
+  let containerName: string | null = null
+  let databaseUrl: string
+  if (externalUrl) {
+    const dbName = new URL(externalUrl).pathname.slice(1)
+    if (!dbName.includes('test')) {
+      throw new Error(
+        `TEST_DATABASE_URL db "${dbName}" must contain "test" — refusing to run migrations against it`,
+      )
+    }
+    databaseUrl = externalUrl
+  } else {
+    containerName = `chama-test-${Date.now()}`
+    await execFileAsync('docker', [
+      'run',
+      '-d',
+      '--rm',
+      '--name',
+      containerName,
+      '-e',
+      'POSTGRES_PASSWORD=testpass',
+      '-e',
+      'POSTGRES_DB=chama_test',
+      '-p',
+      '127.0.0.1:0:5432',
+      'postgres:17-alpine',
+    ])
+    const { stdout: portOut } = await execFileAsync('docker', [
+      'port',
+      containerName,
+      '5432/tcp',
+    ])
+    const mapped = portOut.trim().split(':').pop()
+    if (!mapped) throw new Error(`Could not determine mapped port: ${portOut}`)
+    databaseUrl = `postgresql://postgres:testpass@127.0.0.1:${mapped}/chama_test`
+  }
 
   await waitForDb(databaseUrl)
   await applyMigrations(databaseUrl)
@@ -139,10 +155,9 @@ export default async function setup({ provide }: TestProject) {
   }
 
   provide('baseUrl', baseUrl)
-  provide('databaseUrl', databaseUrl)
 
   return async () => {
-    if (server.pid) {
+    if (server.pid && process.platform === 'win32') {
       try {
         await execFileAsync('taskkill', [
           '/PID',
@@ -153,16 +168,19 @@ export default async function setup({ provide }: TestProject) {
       } catch {
         server.kill('SIGKILL')
       }
+    } else {
+      server.kill('SIGTERM')
     }
-    await execFileAsync('docker', ['rm', '-f', containerName]).catch(
-      () => undefined,
-    )
+    if (containerName) {
+      await execFileAsync('docker', ['rm', '-f', containerName]).catch(
+        () => undefined,
+      )
+    }
   }
 }
 
 declare module 'vitest' {
   export interface ProvidedContext {
     baseUrl: string
-    databaseUrl: string
   }
 }

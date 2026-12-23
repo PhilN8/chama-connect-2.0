@@ -1,32 +1,28 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { z } from 'zod'
 
-import { auth } from '#/lib/auth'
-import { errorResponse } from '#/lib/http'
+import { auth, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '#/lib/auth'
+import {
+  apiErrorResponse,
+  errorResponse,
+  getSessionUser,
+  readJsonBody,
+} from '#/lib/http'
 
 const changePasswordSchema = z.object({
   currentPassword: z.string().min(1),
-  newPassword: z.string().min(8).max(128),
+  newPassword: z.string().min(PASSWORD_MIN_LENGTH).max(PASSWORD_MAX_LENGTH),
 })
 
 export const Route = createFileRoute('/api/profile/change-password')({
   server: {
     handlers: {
       PUT: async ({ request }) => {
-        let body: unknown
-        try {
-          body = await request.json()
-        } catch {
-          return errorResponse('Invalid JSON body', 400)
-        }
+        const sessionUser = await getSessionUser(request)
+        if (!sessionUser) return errorResponse('Unauthorized', 401)
 
-        const parsed = changePasswordSchema.safeParse(body)
-        if (!parsed.success) {
-          return errorResponse(
-            parsed.error.issues[0]?.message ?? 'Invalid input',
-            400,
-          )
-        }
+        const parsed = await readJsonBody(request, changePasswordSchema)
+        if (!parsed.ok) return parsed.response
 
         try {
           await auth.api.changePassword({
@@ -38,16 +34,7 @@ export const Route = createFileRoute('/api/profile/change-password')({
             },
           })
         } catch (err) {
-          const e = err as {
-            statusCode?: number
-            status?: number
-            message?: string
-          }
-          const status = e.statusCode ?? e.status ?? 400
-          return errorResponse(
-            e.message ?? 'Could not change password',
-            status >= 400 && status < 600 ? status : 400,
-          )
+          return apiErrorResponse(err)
         }
 
         return Response.json({ ok: true })

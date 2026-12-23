@@ -3,8 +3,11 @@ import { drizzleAdapter } from 'better-auth/adapters/drizzle'
 import { tanstackStartCookies } from 'better-auth/tanstack-start'
 
 import { db } from '#/db/index'
-import { account, session, user, verification } from '#/db/schema'
+import { account, GLOBAL_ROLES, session, user, verification } from '#/db/schema'
 import { kenyanPhoneSchema } from '#/lib/phone'
+
+export const PASSWORD_MIN_LENGTH = 8
+export const PASSWORD_MAX_LENGTH = 128
 
 export const auth = betterAuth({
   database: drizzleAdapter(db, {
@@ -13,8 +16,8 @@ export const auth = betterAuth({
   }),
   emailAndPassword: {
     enabled: true,
-    minPasswordLength: 8,
-    maxPasswordLength: 128,
+    minPasswordLength: PASSWORD_MIN_LENGTH,
+    maxPasswordLength: PASSWORD_MAX_LENGTH,
   },
   user: {
     additionalFields: {
@@ -27,7 +30,7 @@ export const auth = betterAuth({
         type: 'string',
         required: false,
         input: false,
-        defaultValue: 'USER',
+        defaultValue: GLOBAL_ROLES[0],
       },
     },
   },

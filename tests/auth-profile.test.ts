@@ -3,15 +3,17 @@ import { describe, expect, inject, it } from 'vitest'
 const baseUrl = inject('baseUrl')
 
 type Json = Record<string, any>
+type HttpResult = {
+  status: number
+  body: Json | null
+  text: string
+}
 
-class Jar {
+class CookieJar {
   cookies = new Map<string, string>()
   rawSetCookie = ''
 
-  async fetch(
-    path: string,
-    init: RequestInit = {},
-  ): Promise<{ status: number; body: Json | null; text: string }> {
+  async fetch(path: string, init: RequestInit = {}): Promise<HttpResult> {
     const headers = new Headers(init.headers)
     if (this.cookies.size > 0) {
       headers.set(
@@ -59,40 +61,58 @@ function uniqueEmail() {
   return `user${Date.now()}-${seq}@example.com`
 }
 
+function expectClientError(res: HttpResult, status: number) {
+  expect(res.status).toBe(status)
+  expect(Object.keys(res.body ?? {})).toEqual(['error'])
+  expect(typeof res.body?.error).toBe('string')
+  expect(res.body?.error.length).toBeGreaterThan(0)
+}
+
+async function signUp(
+  jar: CookieJar,
+  overrides: Record<string, unknown> = {},
+): Promise<HttpResult> {
+  seq += 1
+  return jar.post('/api/auth/sign-up/email', {
+    name: `User ${seq}`,
+    email: uniqueEmail(),
+    phoneNumber: `+2547${String(10000000 + seq).slice(-8)}`,
+    password: 'Password@123',
+    ...overrides,
+  })
+}
+
 describe('auth & profile (ticket 01)', () => {
   it('rejects signup without a phone number', async () => {
-    const jar = new Jar()
-    const res = await jar.post('/api/auth/sign-up/email', {
+    const res = await new CookieJar().post('/api/auth/sign-up/email', {
       name: 'No Phone',
       email: uniqueEmail(),
       password: 'Password@123',
     })
-    expect(res.status).toBeGreaterThanOrEqual(400)
-    expect(res.status).toBeLessThan(500)
-    expect(typeof res.body?.error).toBe('string')
+    expectClientError(res, 400)
   })
 
   it('rejects signup with an invalid Kenyan phone number', async () => {
-    const jar = new Jar()
-    const res = await jar.post('/api/auth/sign-up/email', {
-      name: 'Bad Phone',
-      email: uniqueEmail(),
-      phoneNumber: '12345',
-      password: 'Password@123',
-    })
-    expect(res.status).toBeGreaterThanOrEqual(400)
-    expect(res.status).toBeLessThan(500)
-    expect(typeof res.body?.error).toBe('string')
+    const res = await signUp(new CookieJar(), { phoneNumber: '12345' })
+    expectClientError(res, 400)
+  })
+
+  it.each([
+    ['name', { name: undefined }],
+    ['email', { email: undefined }],
+    ['password', { password: undefined }],
+  ])('rejects signup missing %s', async (_field, overrides) => {
+    const res = await signUp(new CookieJar(), overrides)
+    expectClientError(res, 400)
   })
 
   it('signs up with a Kenyan phone, sets a secure session cookie, and persists the session', async () => {
-    const jar = new Jar()
+    const jar = new CookieJar()
     const email = uniqueEmail()
-    const res = await jar.post('/api/auth/sign-up/email', {
+    const res = await signUp(jar, {
       name: 'Wanjiru Kamau',
       email,
       phoneNumber: '0712345678',
-      password: 'Password@123',
     })
     expect(res.status).toBe(200)
     expect(jar.rawSetCookie.toLowerCase()).toContain('httponly')
@@ -106,60 +126,54 @@ describe('auth & profile (ticket 01)', () => {
     expect(session.body?.user?.createdAt).toBeTruthy()
   })
 
-  it('rejects a duplicate email signup with the uniform error shape', async () => {
+  it('rejects a duplicate email signup with the uniform error shape and pinned status', async () => {
     const email = uniqueEmail()
-    const first = await new Jar().post('/api/auth/sign-up/email', {
-      name: 'First',
-      email,
-      phoneNumber: '+254700000001',
-      password: 'Password@123',
-    })
+    const first = await signUp(new CookieJar(), { email })
     expect(first.status).toBe(200)
 
-    const dup = await new Jar().post('/api/auth/sign-up/email', {
-      name: 'Second',
-      email,
-      phoneNumber: '+254700000002',
-      password: 'Password@123',
-    })
-    expect(dup.status).toBeGreaterThanOrEqual(400)
-    expect(dup.status).toBeLessThan(500)
-    expect(typeof dup.body?.error).toBe('string')
+    const dup = await signUp(new CookieJar(), { email })
+    expectClientError(dup, 422)
   })
 
   it('requires authentication for profile updates', async () => {
-    const res = await new Jar().put('/api/profile/update', { name: 'Nope' })
-    expect(res.status).toBe(401)
-    expect(typeof res.body?.error).toBe('string')
+    const res = await new CookieJar().put('/api/profile/update', {
+      name: 'Nope',
+    })
+    expectClientError(res, 401)
   })
 
-  it('updates only the caller profile', async () => {
-    const jarA = new Jar()
+  it('requires authentication for password changes', async () => {
+    const res = await new CookieJar().put('/api/profile/change-password', {
+      currentPassword: 'Password@123',
+      newPassword: 'NewPassword@12',
+    })
+    expectClientError(res, 401)
+  })
+
+  it('updates only the caller profile, ignoring attempts to target another user', async () => {
+    const jarA = new CookieJar()
     const emailA = uniqueEmail()
-    await jarA.post('/api/auth/sign-up/email', {
+    await signUp(jarA, {
       name: 'User A',
       email: emailA,
       phoneNumber: '+254711111111',
-      password: 'Password@123',
     })
-    const jarB = new Jar()
-    await jarB.post('/api/auth/sign-up/email', {
-      name: 'User B',
-      email: uniqueEmail(),
-      phoneNumber: '+254722222222',
-      password: 'Password@123',
-    })
+    const jarB = new CookieJar()
+    await signUp(jarB, { name: 'User B', phoneNumber: '+254722222222' })
+    const userBId = (await jarB.get('/api/auth/get-session')).body?.user?.id
 
     const upd = await jarA.put('/api/profile/update', {
       name: 'User A Renamed',
       phoneNumber: '0798765432',
+      // attack payload: target B and change A's email identity
+      id: userBId,
+      userId: userBId,
+      email: 'hijacked@example.com',
     })
     expect(upd.status).toBe(200)
     expect(upd.body?.user?.name).toBe('User A Renamed')
     expect(upd.body?.user?.phoneNumber).toBe('+254798765432')
-
-    const sessionA = await jarA.get('/api/auth/get-session')
-    expect(sessionA.body?.user?.name).toBe('User A Renamed')
+    expect(upd.body?.user?.email).toBe(emailA)
 
     const sessionB = await jarB.get('/api/auth/get-session')
     expect(sessionB.body?.user?.name).toBe('User B')
@@ -167,36 +181,22 @@ describe('auth & profile (ticket 01)', () => {
   })
 
   it('rejects a profile update with an invalid phone number', async () => {
-    const jar = new Jar()
-    await jar.post('/api/auth/sign-up/email', {
-      name: 'Bad Update',
-      email: uniqueEmail(),
-      phoneNumber: '+254733333333',
-      password: 'Password@123',
-    })
+    const jar = new CookieJar()
+    await signUp(jar)
     const res = await jar.put('/api/profile/update', { phoneNumber: '999' })
-    expect(res.status).toBeGreaterThanOrEqual(400)
-    expect(res.status).toBeLessThan(500)
-    expect(typeof res.body?.error).toBe('string')
+    expectClientError(res, 400)
   })
 
   it('changes password only with the correct current password, and the new password logs in', async () => {
-    const jar = new Jar()
+    const jar = new CookieJar()
     const email = uniqueEmail()
-    await jar.post('/api/auth/sign-up/email', {
-      name: 'Pw User',
-      email,
-      phoneNumber: '+254744444444',
-      password: 'OldPassword@1',
-    })
+    await signUp(jar, { email, password: 'OldPassword@1' })
 
     const wrong = await jar.put('/api/profile/change-password', {
       currentPassword: 'NotThePassword@1',
       newPassword: 'NewPassword@12',
     })
-    expect(wrong.status).toBeGreaterThanOrEqual(400)
-    expect(wrong.status).toBeLessThan(500)
-    expect(typeof wrong.body?.error).toBe('string')
+    expectClientError(wrong, 401)
 
     const right = await jar.put('/api/profile/change-password', {
       currentPassword: 'OldPassword@1',
@@ -204,13 +204,13 @@ describe('auth & profile (ticket 01)', () => {
     })
     expect(right.status).toBe(200)
 
-    const oldLogin = await new Jar().post('/api/auth/sign-in/email', {
+    const oldLogin = await new CookieJar().post('/api/auth/sign-in/email', {
       email,
       password: 'OldPassword@1',
     })
-    expect(oldLogin.status).toBeGreaterThanOrEqual(400)
+    expectClientError(oldLogin, 401)
 
-    const newLogin = await new Jar().post('/api/auth/sign-in/email', {
+    const newLogin = await new CookieJar().post('/api/auth/sign-in/email', {
       email,
       password: 'NewPassword@12',
     })
@@ -218,13 +218,8 @@ describe('auth & profile (ticket 01)', () => {
   })
 
   it('ends the session on logout', async () => {
-    const jar = new Jar()
-    await jar.post('/api/auth/sign-up/email', {
-      name: 'Logout User',
-      email: uniqueEmail(),
-      phoneNumber: '+254755555555',
-      password: 'Password@123',
-    })
+    const jar = new CookieJar()
+    await signUp(jar, { name: 'Logout User' })
     const before = await jar.get('/api/auth/get-session')
     expect(before.body?.user).toBeTruthy()
 
@@ -233,5 +228,60 @@ describe('auth & profile (ticket 01)', () => {
 
     const after = await jar.get('/api/auth/get-session')
     expect(after.body?.user).toBeFalsy()
+  })
+
+  it('walks one user through signup → logout → fresh login (7-day session) → profile view → update → password change', async () => {
+    const jar = new CookieJar()
+    const email = uniqueEmail()
+    const signup = await signUp(jar, {
+      name: 'Journey User',
+      email,
+      phoneNumber: '0712000000',
+      password: 'Password@123',
+    })
+    expect(signup.status).toBe(200)
+    await jar.post('/api/auth/sign-out', {})
+
+    const loginJar = new CookieJar()
+    const login = await loginJar.post('/api/auth/sign-in/email', {
+      email,
+      password: 'Password@123',
+    })
+    expect(login.status).toBe(200)
+    expect(loginJar.rawSetCookie.toLowerCase()).toContain('httponly')
+    expect(loginJar.rawSetCookie.toLowerCase()).toContain('samesite=lax')
+
+    const session = await loginJar.get('/api/auth/get-session')
+    const expiresAt = new Date(session.body?.session?.expiresAt).getTime()
+    const sevenDaysMs = 7 * 24 * 60 * 60 * 1000
+    expect(expiresAt - Date.now()).toBeGreaterThan(sevenDaysMs - 60 * 60 * 1000)
+    expect(expiresAt - Date.now()).toBeLessThan(sevenDaysMs + 60 * 60 * 1000)
+
+    const unauthMe = await new CookieJar().get('/api/profile/me')
+    expectClientError(unauthMe, 401)
+
+    const me = await loginJar.get('/api/profile/me')
+    expect(me.status).toBe(200)
+    expect(me.body?.user?.email).toBe(email)
+    expect(me.body?.user?.name).toBe('Journey User')
+    expect(me.body?.user?.phoneNumber).toBe('+254712000000')
+    expect(me.body?.user?.createdAt).toBeTruthy()
+
+    const upd = await loginJar.put('/api/profile/update', {
+      name: 'Journey Renamed',
+    })
+    expect(upd.status).toBe(200)
+
+    const pw = await loginJar.put('/api/profile/change-password', {
+      currentPassword: 'Password@123',
+      newPassword: 'NewPassword@12',
+    })
+    expect(pw.status).toBe(200)
+
+    const relogin = await new CookieJar().post('/api/auth/sign-in/email', {
+      email,
+      password: 'NewPassword@12',
+    })
+    expect(relogin.status).toBe(200)
   })
 })

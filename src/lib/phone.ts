@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-export function normalizeKenyanPhone(value: string): string | null {
+function normalizeKenyanPhone(value: string): string | null {
   const cleaned = value.replace(/[\s-]/g, '')
   const match = cleaned.match(/^(?:\+254|0)([17]\d{8})$/)
   return match ? `+254${match[1]}` : null

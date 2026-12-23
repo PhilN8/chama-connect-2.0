@@ -4,7 +4,7 @@ import { z } from 'zod'
 
 import { db } from '#/db/index'
 import { user } from '#/db/schema'
-import { errorResponse, getSessionUser } from '#/lib/http'
+import { errorResponse, getSessionUser, readJsonBody } from '#/lib/http'
 import { kenyanPhoneSchema } from '#/lib/phone'
 
 const updateProfileSchema = z.object({
@@ -19,20 +19,8 @@ export const Route = createFileRoute('/api/profile/update')({
         const sessionUser = await getSessionUser(request)
         if (!sessionUser) return errorResponse('Unauthorized', 401)
 
-        let body: unknown
-        try {
-          body = await request.json()
-        } catch {
-          return errorResponse('Invalid JSON body', 400)
-        }
-
-        const parsed = updateProfileSchema.safeParse(body)
-        if (!parsed.success) {
-          return errorResponse(
-            parsed.error.issues[0]?.message ?? 'Invalid input',
-            400,
-          )
-        }
+        const parsed = await readJsonBody(request, updateProfileSchema)
+        if (!parsed.ok) return parsed.response
         if (!parsed.data.name && !parsed.data.phoneNumber) {
           return errorResponse('Nothing to update', 400)
         }
@@ -41,17 +29,7 @@ export const Route = createFileRoute('/api/profile/update')({
           .update(user)
           .set(parsed.data)
           .where(eq(user.id, sessionUser.id))
-          .returning({
-            id: user.id,
-            name: user.name,
-            email: user.email,
-            emailVerified: user.emailVerified,
-            phoneNumber: user.phoneNumber,
-            globalRole: user.globalRole,
-            image: user.image,
-            createdAt: user.createdAt,
-            updatedAt: user.updatedAt,
-          })
+          .returning()
 
         return Response.json({ user: updated })
       },

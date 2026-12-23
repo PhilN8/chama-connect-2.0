@@ -1,0 +1,1 @@
+ALTER TABLE "user" ADD CONSTRAINT "user_global_role_check" CHECK ("user"."global_role" IN ('USER', 'SYSTEM_ADMIN'));

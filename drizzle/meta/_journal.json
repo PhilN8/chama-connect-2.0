@@ -8,6 +8,13 @@
       "when": 1798021572254,
       "tag": "0000_dashing_sprite",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798022295467,
+      "tag": "0001_harsh_otto_octavius",
+      "breakpoints": true
     }
   ]
 }
