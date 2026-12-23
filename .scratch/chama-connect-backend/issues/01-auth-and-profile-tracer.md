@@ -6,11 +6,11 @@
 
 **Status:** ready-for-agent
 
-- [ ] Signup requires name, email, Kenyan phone number, and password, and persists the user with a working credential account
-- [ ] Invalid phone numbers, missing fields, and duplicate emails are rejected with the uniform `{ error }` shape and a correct HTTP status
-- [ ] Login establishes an HttpOnly, SameSite=Lax session lasting seven days; logout ends it; the session survives across requests because auth is backed by the database
-- [ ] A signed-in user can view their profile (display name, email, phone, member-since date)
-- [ ] A signed-in user can update their display name and phone number; nobody can update another user's profile
-- [ ] A signed-in user can change their password only by supplying the correct current password
-- [ ] The placeholder starter schema is replaced by the Better-Auth tables plus the user phone number; no domain tables beyond this ticket's needs are required
-- [ ] Tests exercise signup → login → profile update → password change end-to-end through the HTTP endpoints against a disposable database
+- [x] Signup requires name, email, Kenyan phone number, and password, and persists the user with a working credential account
+- [x] Invalid phone numbers, missing fields, and duplicate emails are rejected with the uniform `{ error }` shape and a correct HTTP status
+- [x] Login establishes an HttpOnly, SameSite=Lax session lasting seven days; logout ends it; the session survives across requests because auth is backed by the database
+- [x] A signed-in user can view their profile (display name, email, phone, member-since date)
+- [x] A signed-in user can update their display name and phone number; nobody can update another user's profile
+- [x] A signed-in user can change their password only by supplying the correct current password
+- [x] The placeholder starter schema is replaced by the Better-Auth tables plus the user phone number; no domain tables beyond this ticket's needs are required
+- [x] Tests exercise signup → login → profile update → password change end-to-end through the HTTP endpoints against a disposable database
