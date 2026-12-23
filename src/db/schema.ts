@@ -1,5 +1,13 @@
 import { sql } from 'drizzle-orm'
-import { boolean, check, pgTable, text, timestamp } from 'drizzle-orm/pg-core'
+import {
+  boolean,
+  check,
+  integer,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+} from 'drizzle-orm/pg-core'
 
 export const GLOBAL_ROLES = ['USER', 'SYSTEM_ADMIN'] as const
 export type GlobalRole = (typeof GLOBAL_ROLES)[number]
@@ -64,6 +72,85 @@ export const account = pgTable('account', {
     .defaultNow()
     .$onUpdate(() => new Date()),
 })
+
+export const CHAMA_TYPES = ['TABLE_BANKING', 'MERRY_GO_ROUND'] as const
+export type ChamaType = (typeof CHAMA_TYPES)[number]
+
+export const CHAMA_ROLES = [
+  'ADMIN',
+  'TREASURER',
+  'SECRETARY',
+  'MEMBER',
+] as const
+export type ChamaRole = (typeof CHAMA_ROLES)[number]
+
+export const MEMBERSHIP_STATUSES = ['ACTIVE', 'PENDING', 'DEACTIVATED'] as const
+export type MembershipStatus = (typeof MEMBERSHIP_STATUSES)[number]
+
+export const chama = pgTable(
+  'chama',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    name: text('name').notNull(),
+    description: text('description').notNull(),
+    type: text('type').notNull(),
+    minContributionAmount: integer('min_contribution_amount').notNull(),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    updatedAt: timestamp('updated_at')
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (table) => [
+    check(
+      'chama_type_check',
+      sql`${table.type} IN ('TABLE_BANKING', 'MERRY_GO_ROUND')`,
+    ),
+    check(
+      'chama_min_contribution_check',
+      sql`${table.minContributionAmount} > 0`,
+    ),
+  ],
+)
+
+export const chamaMembership = pgTable(
+  'chama_membership',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    chamaId: text('chama_id')
+      .notNull()
+      .references(() => chama.id, { onDelete: 'cascade' }),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    role: text('role').notNull(),
+    status: text('status').notNull().default('ACTIVE'),
+    joinedAt: timestamp('joined_at').notNull().defaultNow(),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    updatedAt: timestamp('updated_at')
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (table) => [
+    check(
+      'chama_membership_role_check',
+      sql`${table.role} IN ('ADMIN', 'TREASURER', 'SECRETARY', 'MEMBER')`,
+    ),
+    check(
+      'chama_membership_status_check',
+      sql`${table.status} IN ('ACTIVE', 'PENDING', 'DEACTIVATED')`,
+    ),
+    uniqueIndex('chama_membership_chama_user_unique').on(
+      table.chamaId,
+      table.userId,
+    ),
+  ],
+)
 
 export const verification = pgTable('verification', {
   id: text('id').primaryKey(),

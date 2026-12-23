@@ -1,0 +1,83 @@
+import { expect } from 'vitest'
+
+export type Json = Record<string, any>
+export type HttpResult = {
+  status: number
+  body: Json | null
+  text: string
+}
+
+export class CookieJar {
+  cookies = new Map<string, string>()
+  rawSetCookie = ''
+
+  constructor(private baseUrl: string) {}
+
+  async fetch(path: string, init: RequestInit = {}): Promise<HttpResult> {
+    const headers = new Headers(init.headers)
+    if (this.cookies.size > 0) {
+      headers.set(
+        'cookie',
+        [...this.cookies.entries()].map(([k, v]) => `${k}=${v}`).join('; '),
+      )
+    }
+    if (init.body) headers.set('content-type', 'application/json')
+    const res = await fetch(`${this.baseUrl}${path}`, { ...init, headers })
+    const setCookies = res.headers.getSetCookie()
+    if (setCookies.length > 0) this.rawSetCookie = setCookies.join(', ')
+    for (const c of setCookies) {
+      const [pair] = c.split(';')
+      const idx = pair.indexOf('=')
+      if (idx > 0) {
+        const value = pair.slice(idx + 1)
+        if (value) this.cookies.set(pair.slice(0, idx), value)
+        else this.cookies.delete(pair.slice(0, idx))
+      }
+    }
+    const text = await res.text()
+    let body: Json | null = null
+    try {
+      body = JSON.parse(text)
+    } catch {
+      body = null
+    }
+    return { status: res.status, body, text }
+  }
+
+  post(path: string, data: unknown) {
+    return this.fetch(path, { method: 'POST', body: JSON.stringify(data) })
+  }
+  put(path: string, data: unknown) {
+    return this.fetch(path, { method: 'PUT', body: JSON.stringify(data) })
+  }
+  get(path: string) {
+    return this.fetch(path, { method: 'GET' })
+  }
+}
+
+let seq = 0
+export function uniqueEmail() {
+  seq += 1
+  return `user${Date.now()}-${seq}@example.com`
+}
+
+export function expectClientError(res: HttpResult, status: number) {
+  expect(res.status).toBe(status)
+  expect(Object.keys(res.body ?? {})).toEqual(['error'])
+  expect(typeof res.body?.error).toBe('string')
+  expect(res.body?.error.length).toBeGreaterThan(0)
+}
+
+export async function signUp(
+  jar: CookieJar,
+  overrides: Record<string, unknown> = {},
+): Promise<HttpResult> {
+  seq += 1
+  return jar.post('/api/auth/sign-up/email', {
+    name: `User ${seq}`,
+    email: uniqueEmail(),
+    phoneNumber: `+2547${String(10000000 + seq).slice(-8)}`,
+    password: 'Password@123',
+    ...overrides,
+  })
+}

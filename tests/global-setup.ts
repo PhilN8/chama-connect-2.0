@@ -155,6 +155,7 @@ export default async function setup({ provide }: TestProject) {
   }
 
   provide('baseUrl', baseUrl)
+  provide('databaseUrl', databaseUrl)
 
   return async () => {
     if (server.pid && process.platform === 'win32') {
@@ -182,5 +183,6 @@ export default async function setup({ provide }: TestProject) {
 declare module 'vitest' {
   export interface ProvidedContext {
     baseUrl: string
+    databaseUrl: string
   }
 }

@@ -1,90 +1,12 @@
 import { describe, expect, inject, it } from 'vitest'
 
+import { CookieJar, expectClientError, signUp, uniqueEmail } from './helpers'
+
 const baseUrl = inject('baseUrl')
-
-type Json = Record<string, any>
-type HttpResult = {
-  status: number
-  body: Json | null
-  text: string
-}
-
-class CookieJar {
-  cookies = new Map<string, string>()
-  rawSetCookie = ''
-
-  async fetch(path: string, init: RequestInit = {}): Promise<HttpResult> {
-    const headers = new Headers(init.headers)
-    if (this.cookies.size > 0) {
-      headers.set(
-        'cookie',
-        [...this.cookies.entries()].map(([k, v]) => `${k}=${v}`).join('; '),
-      )
-    }
-    if (init.body) headers.set('content-type', 'application/json')
-    const res = await fetch(`${baseUrl}${path}`, { ...init, headers })
-    const setCookies = res.headers.getSetCookie()
-    if (setCookies.length > 0) this.rawSetCookie = setCookies.join(', ')
-    for (const c of setCookies) {
-      const [pair] = c.split(';')
-      const idx = pair.indexOf('=')
-      if (idx > 0) {
-        const value = pair.slice(idx + 1)
-        if (value) this.cookies.set(pair.slice(0, idx), value)
-        else this.cookies.delete(pair.slice(0, idx))
-      }
-    }
-    const text = await res.text()
-    let body: Json | null = null
-    try {
-      body = JSON.parse(text)
-    } catch {
-      body = null
-    }
-    return { status: res.status, body, text }
-  }
-
-  post(path: string, data: unknown) {
-    return this.fetch(path, { method: 'POST', body: JSON.stringify(data) })
-  }
-  put(path: string, data: unknown) {
-    return this.fetch(path, { method: 'PUT', body: JSON.stringify(data) })
-  }
-  get(path: string) {
-    return this.fetch(path, { method: 'GET' })
-  }
-}
-
-let seq = 0
-function uniqueEmail() {
-  seq += 1
-  return `user${Date.now()}-${seq}@example.com`
-}
-
-function expectClientError(res: HttpResult, status: number) {
-  expect(res.status).toBe(status)
-  expect(Object.keys(res.body ?? {})).toEqual(['error'])
-  expect(typeof res.body?.error).toBe('string')
-  expect(res.body?.error.length).toBeGreaterThan(0)
-}
-
-async function signUp(
-  jar: CookieJar,
-  overrides: Record<string, unknown> = {},
-): Promise<HttpResult> {
-  seq += 1
-  return jar.post('/api/auth/sign-up/email', {
-    name: `User ${seq}`,
-    email: uniqueEmail(),
-    phoneNumber: `+2547${String(10000000 + seq).slice(-8)}`,
-    password: 'Password@123',
-    ...overrides,
-  })
-}
 
 describe('auth & profile (ticket 01)', () => {
   it('rejects signup without a phone number', async () => {
-    const res = await new CookieJar().post('/api/auth/sign-up/email', {
+    const res = await new CookieJar(baseUrl).post('/api/auth/sign-up/email', {
       name: 'No Phone',
       email: uniqueEmail(),
       password: 'Password@123',
@@ -93,7 +15,7 @@ describe('auth & profile (ticket 01)', () => {
   })
 
   it('rejects signup with an invalid Kenyan phone number', async () => {
-    const res = await signUp(new CookieJar(), { phoneNumber: '12345' })
+    const res = await signUp(new CookieJar(baseUrl), { phoneNumber: '12345' })
     expectClientError(res, 400)
   })
 
@@ -102,12 +24,12 @@ describe('auth & profile (ticket 01)', () => {
     ['email', { email: undefined }],
     ['password', { password: undefined }],
   ])('rejects signup missing %s', async (_field, overrides) => {
-    const res = await signUp(new CookieJar(), overrides)
+    const res = await signUp(new CookieJar(baseUrl), overrides)
     expectClientError(res, 400)
   })
 
   it('signs up with a Kenyan phone, sets a secure session cookie, and persists the session', async () => {
-    const jar = new CookieJar()
+    const jar = new CookieJar(baseUrl)
     const email = uniqueEmail()
     const res = await signUp(jar, {
       name: 'Wanjiru Kamau',
@@ -128,37 +50,40 @@ describe('auth & profile (ticket 01)', () => {
 
   it('rejects a duplicate email signup with the uniform error shape and pinned status', async () => {
     const email = uniqueEmail()
-    const first = await signUp(new CookieJar(), { email })
+    const first = await signUp(new CookieJar(baseUrl), { email })
     expect(first.status).toBe(200)
 
-    const dup = await signUp(new CookieJar(), { email })
+    const dup = await signUp(new CookieJar(baseUrl), { email })
     expectClientError(dup, 422)
   })
 
   it('requires authentication for profile updates', async () => {
-    const res = await new CookieJar().put('/api/profile/update', {
+    const res = await new CookieJar(baseUrl).put('/api/profile/update', {
       name: 'Nope',
     })
     expectClientError(res, 401)
   })
 
   it('requires authentication for password changes', async () => {
-    const res = await new CookieJar().put('/api/profile/change-password', {
-      currentPassword: 'Password@123',
-      newPassword: 'NewPassword@12',
-    })
+    const res = await new CookieJar(baseUrl).put(
+      '/api/profile/change-password',
+      {
+        currentPassword: 'Password@123',
+        newPassword: 'NewPassword@12',
+      },
+    )
     expectClientError(res, 401)
   })
 
   it('updates only the caller profile, ignoring attempts to target another user', async () => {
-    const jarA = new CookieJar()
+    const jarA = new CookieJar(baseUrl)
     const emailA = uniqueEmail()
     await signUp(jarA, {
       name: 'User A',
       email: emailA,
       phoneNumber: '+254711111111',
     })
-    const jarB = new CookieJar()
+    const jarB = new CookieJar(baseUrl)
     await signUp(jarB, { name: 'User B', phoneNumber: '+254722222222' })
     const userBId = (await jarB.get('/api/auth/get-session')).body?.user?.id
 
@@ -181,14 +106,14 @@ describe('auth & profile (ticket 01)', () => {
   })
 
   it('rejects a profile update with an invalid phone number', async () => {
-    const jar = new CookieJar()
+    const jar = new CookieJar(baseUrl)
     await signUp(jar)
     const res = await jar.put('/api/profile/update', { phoneNumber: '999' })
     expectClientError(res, 400)
   })
 
   it('changes password only with the correct current password, and the new password logs in', async () => {
-    const jar = new CookieJar()
+    const jar = new CookieJar(baseUrl)
     const email = uniqueEmail()
     await signUp(jar, { email, password: 'OldPassword@1' })
 
@@ -204,21 +129,27 @@ describe('auth & profile (ticket 01)', () => {
     })
     expect(right.status).toBe(200)
 
-    const oldLogin = await new CookieJar().post('/api/auth/sign-in/email', {
-      email,
-      password: 'OldPassword@1',
-    })
+    const oldLogin = await new CookieJar(baseUrl).post(
+      '/api/auth/sign-in/email',
+      {
+        email,
+        password: 'OldPassword@1',
+      },
+    )
     expectClientError(oldLogin, 401)
 
-    const newLogin = await new CookieJar().post('/api/auth/sign-in/email', {
-      email,
-      password: 'NewPassword@12',
-    })
+    const newLogin = await new CookieJar(baseUrl).post(
+      '/api/auth/sign-in/email',
+      {
+        email,
+        password: 'NewPassword@12',
+      },
+    )
     expect(newLogin.status).toBe(200)
   })
 
   it('ends the session on logout', async () => {
-    const jar = new CookieJar()
+    const jar = new CookieJar(baseUrl)
     await signUp(jar, { name: 'Logout User' })
     const before = await jar.get('/api/auth/get-session')
     expect(before.body?.user).toBeTruthy()
@@ -231,7 +162,7 @@ describe('auth & profile (ticket 01)', () => {
   })
 
   it('walks one user through signup → logout → fresh login (7-day session) → profile view → update → password change', async () => {
-    const jar = new CookieJar()
+    const jar = new CookieJar(baseUrl)
     const email = uniqueEmail()
     const signup = await signUp(jar, {
       name: 'Journey User',
@@ -242,7 +173,7 @@ describe('auth & profile (ticket 01)', () => {
     expect(signup.status).toBe(200)
     await jar.post('/api/auth/sign-out', {})
 
-    const loginJar = new CookieJar()
+    const loginJar = new CookieJar(baseUrl)
     const login = await loginJar.post('/api/auth/sign-in/email', {
       email,
       password: 'Password@123',
@@ -257,7 +188,7 @@ describe('auth & profile (ticket 01)', () => {
     expect(expiresAt - Date.now()).toBeGreaterThan(sevenDaysMs - 60 * 60 * 1000)
     expect(expiresAt - Date.now()).toBeLessThan(sevenDaysMs + 60 * 60 * 1000)
 
-    const unauthMe = await new CookieJar().get('/api/profile/me')
+    const unauthMe = await new CookieJar(baseUrl).get('/api/profile/me')
     expectClientError(unauthMe, 401)
 
     const me = await loginJar.get('/api/profile/me')
@@ -278,10 +209,13 @@ describe('auth & profile (ticket 01)', () => {
     })
     expect(pw.status).toBe(200)
 
-    const relogin = await new CookieJar().post('/api/auth/sign-in/email', {
-      email,
-      password: 'NewPassword@12',
-    })
+    const relogin = await new CookieJar(baseUrl).post(
+      '/api/auth/sign-in/email',
+      {
+        email,
+        password: 'NewPassword@12',
+      },
+    )
     expect(relogin.status).toBe(200)
   })
 })
