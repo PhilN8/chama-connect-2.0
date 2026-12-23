@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as ApiContributionsRouteImport } from './routes/api/contributions'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiChamaCreateRouteImport } from './routes/api/chama/create'
 import { Route as ApiChamaMembershipsRouteImport } from './routes/api/chama/memberships'
@@ -25,6 +26,11 @@ import { Route as ApiChamaMembershipsIdDeactivateRouteImport } from './routes/ap
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiContributionsRoute = ApiContributionsRouteImport.update({
+  id: '/api/contributions',
+  path: '/api/contributions',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
@@ -88,6 +94,7 @@ const ApiChamaMembershipsIdDeactivateRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/api/contributions': typeof ApiContributionsRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/chama/create': typeof ApiChamaCreateRoute
   '/api/chama/memberships': typeof ApiChamaMembershipsRouteWithChildren
@@ -102,6 +109,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/api/contributions': typeof ApiContributionsRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/chama/create': typeof ApiChamaCreateRoute
   '/api/chama/memberships': typeof ApiChamaMembershipsRouteWithChildren
@@ -117,6 +125,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/api/contributions': typeof ApiContributionsRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/chama/create': typeof ApiChamaCreateRoute
   '/api/chama/memberships': typeof ApiChamaMembershipsRouteWithChildren
@@ -133,6 +142,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/api/contributions'
     | '/api/auth/$'
     | '/api/chama/create'
     | '/api/chama/memberships'
@@ -147,6 +157,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/api/contributions'
     | '/api/auth/$'
     | '/api/chama/create'
     | '/api/chama/memberships'
@@ -161,6 +172,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/api/contributions'
     | '/api/auth/$'
     | '/api/chama/create'
     | '/api/chama/memberships'
@@ -176,6 +188,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  ApiContributionsRoute: typeof ApiContributionsRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiChamaCreateRoute: typeof ApiChamaCreateRoute
   ApiChamaMembershipsRoute: typeof ApiChamaMembershipsRouteWithChildren
@@ -195,6 +208,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/contributions': {
+      id: '/api/contributions'
+      path: '/api/contributions'
+      fullPath: '/api/contributions'
+      preLoaderRoute: typeof ApiContributionsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/auth/$': {
@@ -290,6 +310,7 @@ const ApiChamaMembershipsRouteWithChildren =
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  ApiContributionsRoute: ApiContributionsRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiChamaCreateRoute: ApiChamaCreateRoute,
   ApiChamaMembershipsRoute: ApiChamaMembershipsRouteWithChildren,

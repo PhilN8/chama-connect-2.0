@@ -13,6 +13,10 @@ export class CookieJar {
 
   constructor(private baseUrl: string) {}
 
+  spawn(): CookieJar {
+    return new CookieJar(this.baseUrl)
+  }
+
   async fetch(path: string, init: RequestInit = {}): Promise<HttpResult> {
     const headers = new Headers(init.headers)
     if (this.cookies.size > 0) {
@@ -80,6 +84,38 @@ export async function createChama(
     minContributionAmount: 500,
     ...overrides,
   })
+}
+
+export async function signedInUser(
+  baseUrl: string,
+  overrides: Record<string, unknown> = {},
+): Promise<CookieJar> {
+  const j = new CookieJar(baseUrl)
+  const res = await signUp(j, overrides)
+  expect(res.status).toBe(200)
+  return j
+}
+
+export async function joinViaInvitation(
+  admin: CookieJar,
+  chamaId: string,
+  email: string,
+  role: string,
+) {
+  const invited = await admin.post('/api/profile/invite', {
+    chamaId,
+    email,
+    role,
+  })
+  expect(invited.status).toBe(201)
+  const invitee = admin.spawn()
+  const signup = await signUp(invitee, { email })
+  expect(signup.status).toBe(200)
+  const accepted = await invitee.post('/api/profile/accept-invitation', {
+    invitationId: invited.body?.invitation.id,
+  })
+  expect(accepted.status).toBe(200)
+  return { invitee, invited, accepted }
 }
 
 export async function signUp(

@@ -192,6 +192,51 @@ export const invitation = pgTable(
   ],
 )
 
+export const PAYMENT_METHODS = ['CASH', 'MPESA'] as const
+export type PaymentMethod = (typeof PAYMENT_METHODS)[number]
+
+export const CONTRIBUTION_STATUSES = [
+  'PENDING',
+  'VERIFIED',
+  'REJECTED',
+  'SELF_VERIFIED',
+] as const
+export type ContributionStatus = (typeof CONTRIBUTION_STATUSES)[number]
+
+export const contribution = pgTable(
+  'contribution',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    chamaId: text('chama_id')
+      .notNull()
+      .references(() => chama.id, { onDelete: 'cascade' }),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    amount: integer('amount').notNull(),
+    paymentMethod: text('payment_method').notNull(),
+    status: text('status').notNull().default('PENDING'),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    updatedAt: timestamp('updated_at')
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (table) => [
+    check('contribution_amount_check', sql`${table.amount} > 0`),
+    check(
+      'contribution_payment_method_check',
+      sql`${table.paymentMethod} IN ('CASH', 'MPESA')`,
+    ),
+    check(
+      'contribution_status_check',
+      sql`${table.status} IN ('PENDING', 'VERIFIED', 'REJECTED', 'SELF_VERIFIED')`,
+    ),
+  ],
+)
+
 export const verification = pgTable('verification', {
   id: text('id').primaryKey(),
   identifier: text('identifier').notNull(),

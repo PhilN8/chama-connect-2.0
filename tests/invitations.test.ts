@@ -5,6 +5,7 @@ import {
   CookieJar,
   createChama,
   expectClientError,
+  joinViaInvitation,
   signUp,
   uniqueEmail,
 } from './helpers'
@@ -37,24 +38,6 @@ async function invite(
   role = 'MEMBER',
 ) {
   return admin.post('/api/profile/invite', { chamaId, email, role })
-}
-
-async function joinViaInvitation(
-  admin: CookieJar,
-  chamaId: string,
-  email: string,
-  role: string,
-) {
-  const invited = await invite(admin, chamaId, email, role)
-  expect(invited.status).toBe(201)
-  const invitee = jar()
-  const signup = await signUp(invitee, { email })
-  expect(signup.status).toBe(200)
-  const accepted = await invitee.post('/api/profile/accept-invitation', {
-    invitationId: invited.body?.invitation.id,
-  })
-  expect(accepted.status).toBe(200)
-  return { invitee, invited, accepted }
 }
 
 describe('invitations & joining (ticket 03)', () => {

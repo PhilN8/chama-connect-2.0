@@ -29,6 +29,13 @@
       "when": 1798023571548,
       "tag": "0003_complex_jetstream",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798024157120,
+      "tag": "0004_spicy_patriot",
+      "breakpoints": true
     }
   ]
 }
