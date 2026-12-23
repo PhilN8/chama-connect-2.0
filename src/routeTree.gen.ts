@@ -21,6 +21,7 @@ import { Route as ApiProfileInviteRouteImport } from './routes/api/profile/invit
 import { Route as ApiProfileMeRouteImport } from './routes/api/profile/me'
 import { Route as ApiProfileUpdateRouteImport } from './routes/api/profile/update'
 import { Route as ApiChamaIdMembersRouteImport } from './routes/api/chama/$id/members'
+import { Route as ApiContributionsIdVerifyRouteImport } from './routes/api/contributions/$id/verify'
 import { Route as ApiChamaMembershipsIdDeactivateRouteImport } from './routes/api/chama/memberships/$id/deactivate'
 
 const IndexRoute = IndexRouteImport.update({
@@ -85,6 +86,12 @@ const ApiChamaIdMembersRoute = ApiChamaIdMembersRouteImport.update({
   path: '/api/chama/$id/members',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiContributionsIdVerifyRoute =
+  ApiContributionsIdVerifyRouteImport.update({
+    id: '/$id/verify',
+    path: '/$id/verify',
+    getParentRoute: () => ApiContributionsRoute,
+  } as any)
 const ApiChamaMembershipsIdDeactivateRoute =
   ApiChamaMembershipsIdDeactivateRouteImport.update({
     id: '/$id/deactivate',
@@ -94,7 +101,7 @@ const ApiChamaMembershipsIdDeactivateRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/api/contributions': typeof ApiContributionsRoute
+  '/api/contributions': typeof ApiContributionsRouteWithChildren
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/chama/create': typeof ApiChamaCreateRoute
   '/api/chama/memberships': typeof ApiChamaMembershipsRouteWithChildren
@@ -105,11 +112,12 @@ export interface FileRoutesByFullPath {
   '/api/profile/me': typeof ApiProfileMeRoute
   '/api/profile/update': typeof ApiProfileUpdateRoute
   '/api/chama/$id/members': typeof ApiChamaIdMembersRoute
+  '/api/contributions/$id/verify': typeof ApiContributionsIdVerifyRoute
   '/api/chama/memberships/$id/deactivate': typeof ApiChamaMembershipsIdDeactivateRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/api/contributions': typeof ApiContributionsRoute
+  '/api/contributions': typeof ApiContributionsRouteWithChildren
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/chama/create': typeof ApiChamaCreateRoute
   '/api/chama/memberships': typeof ApiChamaMembershipsRouteWithChildren
@@ -120,12 +128,13 @@ export interface FileRoutesByTo {
   '/api/profile/me': typeof ApiProfileMeRoute
   '/api/profile/update': typeof ApiProfileUpdateRoute
   '/api/chama/$id/members': typeof ApiChamaIdMembersRoute
+  '/api/contributions/$id/verify': typeof ApiContributionsIdVerifyRoute
   '/api/chama/memberships/$id/deactivate': typeof ApiChamaMembershipsIdDeactivateRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/api/contributions': typeof ApiContributionsRoute
+  '/api/contributions': typeof ApiContributionsRouteWithChildren
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/chama/create': typeof ApiChamaCreateRoute
   '/api/chama/memberships': typeof ApiChamaMembershipsRouteWithChildren
@@ -136,6 +145,7 @@ export interface FileRoutesById {
   '/api/profile/me': typeof ApiProfileMeRoute
   '/api/profile/update': typeof ApiProfileUpdateRoute
   '/api/chama/$id/members': typeof ApiChamaIdMembersRoute
+  '/api/contributions/$id/verify': typeof ApiContributionsIdVerifyRoute
   '/api/chama/memberships/$id/deactivate': typeof ApiChamaMembershipsIdDeactivateRoute
 }
 export interface FileRouteTypes {
@@ -153,6 +163,7 @@ export interface FileRouteTypes {
     | '/api/profile/me'
     | '/api/profile/update'
     | '/api/chama/$id/members'
+    | '/api/contributions/$id/verify'
     | '/api/chama/memberships/$id/deactivate'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -168,6 +179,7 @@ export interface FileRouteTypes {
     | '/api/profile/me'
     | '/api/profile/update'
     | '/api/chama/$id/members'
+    | '/api/contributions/$id/verify'
     | '/api/chama/memberships/$id/deactivate'
   id:
     | '__root__'
@@ -183,12 +195,13 @@ export interface FileRouteTypes {
     | '/api/profile/me'
     | '/api/profile/update'
     | '/api/chama/$id/members'
+    | '/api/contributions/$id/verify'
     | '/api/chama/memberships/$id/deactivate'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  ApiContributionsRoute: typeof ApiContributionsRoute
+  ApiContributionsRoute: typeof ApiContributionsRouteWithChildren
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiChamaCreateRoute: typeof ApiChamaCreateRoute
   ApiChamaMembershipsRoute: typeof ApiChamaMembershipsRouteWithChildren
@@ -287,6 +300,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiChamaIdMembersRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/contributions/$id/verify': {
+      id: '/api/contributions/$id/verify'
+      path: '/$id/verify'
+      fullPath: '/api/contributions/$id/verify'
+      preLoaderRoute: typeof ApiContributionsIdVerifyRouteImport
+      parentRoute: typeof ApiContributionsRoute
+    }
     '/api/chama/memberships/$id/deactivate': {
       id: '/api/chama/memberships/$id/deactivate'
       path: '/$id/deactivate'
@@ -296,6 +316,17 @@ declare module '@tanstack/react-router' {
     }
   }
 }
+
+interface ApiContributionsRouteChildren {
+  ApiContributionsIdVerifyRoute: typeof ApiContributionsIdVerifyRoute
+}
+
+const ApiContributionsRouteChildren: ApiContributionsRouteChildren = {
+  ApiContributionsIdVerifyRoute: ApiContributionsIdVerifyRoute,
+}
+
+const ApiContributionsRouteWithChildren =
+  ApiContributionsRoute._addFileChildren(ApiContributionsRouteChildren)
 
 interface ApiChamaMembershipsRouteChildren {
   ApiChamaMembershipsIdDeactivateRoute: typeof ApiChamaMembershipsIdDeactivateRoute
@@ -310,7 +341,7 @@ const ApiChamaMembershipsRouteWithChildren =
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  ApiContributionsRoute: ApiContributionsRoute,
+  ApiContributionsRoute: ApiContributionsRouteWithChildren,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiChamaCreateRoute: ApiChamaCreateRoute,
   ApiChamaMembershipsRoute: ApiChamaMembershipsRouteWithChildren,
