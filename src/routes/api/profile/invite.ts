@@ -3,13 +3,16 @@ import { and, eq } from 'drizzle-orm'
 import { z } from 'zod'
 
 import { db } from '#/db/index'
-import { chamaMembership, CHAMA_ROLES, invitation, user } from '#/db/schema'
-import { errorResponse, getSessionUser, readJsonBody } from '#/lib/http'
+import { CHAMA_ROLES, invitation, user } from '#/db/schema'
+import { errorResponse, readJsonBody } from '#/lib/http'
 import {
   expirePendingInvitationsForChamaEmail,
+  INVITATION_TTL_MS,
+  isUniqueViolation,
   normalizeEmail,
+  toPublicInvitation,
 } from '#/lib/invitations'
-import { requireActiveMembership } from '#/lib/membership'
+import { findMembership, requireActiveMembership } from '#/lib/membership'
 
 const inviteSchema = z.object({
   chamaId: z.string().min(1),
@@ -25,9 +28,6 @@ export const Route = createFileRoute('/api/profile/invite')({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const sessionUser = await getSessionUser(request)
-        if (!sessionUser) return errorResponse('Unauthorized', 401)
-
         const parsed = await readJsonBody(request, inviteSchema)
         if (!parsed.ok) return parsed.response
         const { chamaId, email, role } = parsed.data
@@ -36,6 +36,7 @@ export const Route = createFileRoute('/api/profile/invite')({
           'ADMIN',
         ])
         if (!access.ok) return access.response
+        const sessionUser = access.context.user
 
         await expirePendingInvitationsForChamaEmail(chamaId, email)
 
@@ -45,18 +46,12 @@ export const Route = createFileRoute('/api/profile/invite')({
           .where(eq(user.email, email))
           .limit(1)
         if (inviteeRows.length > 0) {
-          const activeMemberships = await db
-            .select({ id: chamaMembership.id })
-            .from(chamaMembership)
-            .where(
-              and(
-                eq(chamaMembership.chamaId, chamaId),
-                eq(chamaMembership.userId, inviteeRows[0].id),
-                eq(chamaMembership.status, 'ACTIVE'),
-              ),
-            )
-            .limit(1)
-          if (activeMemberships.length > 0) {
+          const inviteeMembership = await findMembership(
+            db,
+            chamaId,
+            inviteeRows[0].id,
+          )
+          if (inviteeMembership?.status === 'ACTIVE') {
             return errorResponse('User is already a member of this chama', 409)
           }
         }
@@ -85,17 +80,15 @@ export const Route = createFileRoute('/api/profile/invite')({
               role,
               status: 'PENDING',
               invitedById: sessionUser.id,
-              expiresAt: new Date(Date.now() + 48 * 60 * 60 * 1000),
+              expiresAt: new Date(Date.now() + INVITATION_TTL_MS),
             })
             .returning()
-          return Response.json({ invitation: created }, { status: 201 })
+          return Response.json(
+            { invitation: toPublicInvitation(created) },
+            { status: 201 },
+          )
         } catch (err) {
-          if (
-            typeof err === 'object' &&
-            err !== null &&
-            'code' in err &&
-            err.code === '23505'
-          ) {
+          if (isUniqueViolation(err)) {
             return errorResponse('A pending invitation already exists', 409)
           }
           throw err

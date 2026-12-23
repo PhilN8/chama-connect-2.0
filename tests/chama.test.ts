@@ -1,7 +1,15 @@
 import { Client } from 'pg'
 import { describe, expect, inject, it } from 'vitest'
 
-import { CookieJar, createChama, expectClientError, signUp } from './helpers'
+import {
+  CookieJar,
+  createChama,
+  expectClientError,
+  signUp,
+  uniqueEmail,
+} from './helpers'
+
+const uniqueEmailForTest = uniqueEmail
 
 const baseUrl = inject('baseUrl')
 const databaseUrl = inject('databaseUrl')
@@ -139,21 +147,22 @@ describe('chama creation & memberships (ticket 02)', () => {
 
     // Non-admin (the member themselves) cannot deactivate.
     const forbidden = await member.post(
-      `/api/chama/${chamaId}/deactivate-member`,
-      { membershipId },
+      `/api/chama/memberships/${membershipId}/deactivate`,
+      {},
     )
     expectClientError(forbidden, 403)
 
-    // Unknown membership in this chama.
+    // Unknown membership.
     const missing = await admin.post(
-      `/api/chama/${chamaId}/deactivate-member`,
-      { membershipId: crypto.randomUUID() },
+      `/api/chama/memberships/${crypto.randomUUID()}/deactivate`,
+      {},
     )
     expectClientError(missing, 404)
 
-    const done = await admin.post(`/api/chama/${chamaId}/deactivate-member`, {
-      membershipId,
-    })
+    const done = await admin.post(
+      `/api/chama/memberships/${membershipId}/deactivate`,
+      {},
+    )
     expect(done.status).toBe(200)
     expect(done.body?.membership?.status).toBe('DEACTIVATED')
 
@@ -168,11 +177,64 @@ describe('chama creation & memberships (ticket 02)', () => {
     const denied = await member.get(`/api/chama/${chamaId}/members`)
     expectClientError(denied, 403)
 
-    // …but their own membership list still shows the deactivated row.
+    // A deactivated membership grants no access to any other chama data:
+    // the chama no longer appears in their memberships at all.
     const mine = await member.get('/api/chama/memberships')
-    const mineRow = (mine.body?.memberships ?? []).find(
-      (m: any) => m.chamaId === chamaId,
+    expect(
+      (mine.body?.memberships ?? []).some((m: any) => m.chamaId === chamaId),
+    ).toBe(false)
+
+    // …nor can they invite anyone to it.
+    const inviteAttempt = await member.post('/api/profile/invite', {
+      chamaId,
+      email: uniqueEmailForTest(),
+      role: 'MEMBER',
+    })
+    expectClientError(inviteAttempt, 403)
+  })
+
+  it('denies a PENDING membership access to member lists', async () => {
+    const admin = await signedInUser({ name: 'Pending Admin' })
+    const created = await createChama(admin)
+    const chamaId = created.body?.chama.id
+
+    const pending = await signedInUser({ name: 'Pending Pete' })
+    const pendingUserId = (await pending.get('/api/auth/get-session')).body
+      ?.user?.id
+
+    // SETUP ONLY: seat a PENDING membership directly in the DB.
+    const client = new Client({ connectionString: databaseUrl })
+    await client.connect()
+    try {
+      await client.query(
+        'insert into chama_membership (id, chama_id, user_id, role, status) values ($1,$2,$3,$4,$5)',
+        [crypto.randomUUID(), chamaId, pendingUserId, 'MEMBER', 'PENDING'],
+      )
+    } finally {
+      await client.end()
+    }
+
+    expectClientError(await pending.get(`/api/chama/${chamaId}/members`), 403)
+  })
+
+  it('searches members by email as well as name', async () => {
+    const email = uniqueEmailForTest()
+    const j = await signedInUser({ name: 'Email Searcher', email })
+    const created = await createChama(j)
+    const chamaId = created.body?.chama.id
+
+    const byEmail = await j.get(
+      `/api/chama/${chamaId}/members?search=${encodeURIComponent(email)}`,
     )
-    expect(mineRow?.status).toBe('DEACTIVATED')
+    expect(byEmail.body?.members).toHaveLength(1)
+
+    // Phone numbers are not exposed through the members endpoint.
+    expect(byEmail.body?.members[0]?.phoneNumber).toBeUndefined()
+  })
+
+  it('accepts a chama name longer than 120 characters (no undisclosed maximum)', async () => {
+    const j = await signedInUser()
+    const res = await createChama(j, { name: 'x'.repeat(150) })
+    expect(res.status).toBe(201)
   })
 })

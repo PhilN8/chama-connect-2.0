@@ -19,8 +19,8 @@ import { Route as ApiProfileInvitationsRouteImport } from './routes/api/profile/
 import { Route as ApiProfileInviteRouteImport } from './routes/api/profile/invite'
 import { Route as ApiProfileMeRouteImport } from './routes/api/profile/me'
 import { Route as ApiProfileUpdateRouteImport } from './routes/api/profile/update'
-import { Route as ApiChamaIdDeactivateMemberRouteImport } from './routes/api/chama/$id/deactivate-member'
 import { Route as ApiChamaIdMembersRouteImport } from './routes/api/chama/$id/members'
+import { Route as ApiChamaMembershipsIdDeactivateRouteImport } from './routes/api/chama/memberships/$id/deactivate'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -74,60 +74,60 @@ const ApiProfileUpdateRoute = ApiProfileUpdateRouteImport.update({
   path: '/api/profile/update',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiChamaIdDeactivateMemberRoute =
-  ApiChamaIdDeactivateMemberRouteImport.update({
-    id: '/api/chama/$id/deactivate-member',
-    path: '/api/chama/$id/deactivate-member',
-    getParentRoute: () => rootRouteImport,
-  } as any)
 const ApiChamaIdMembersRoute = ApiChamaIdMembersRouteImport.update({
   id: '/api/chama/$id/members',
   path: '/api/chama/$id/members',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiChamaMembershipsIdDeactivateRoute =
+  ApiChamaMembershipsIdDeactivateRouteImport.update({
+    id: '/$id/deactivate',
+    path: '/$id/deactivate',
+    getParentRoute: () => ApiChamaMembershipsRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/chama/create': typeof ApiChamaCreateRoute
-  '/api/chama/memberships': typeof ApiChamaMembershipsRoute
+  '/api/chama/memberships': typeof ApiChamaMembershipsRouteWithChildren
   '/api/profile/accept-invitation': typeof ApiProfileAcceptInvitationRoute
   '/api/profile/change-password': typeof ApiProfileChangePasswordRoute
   '/api/profile/invitations': typeof ApiProfileInvitationsRoute
   '/api/profile/invite': typeof ApiProfileInviteRoute
   '/api/profile/me': typeof ApiProfileMeRoute
   '/api/profile/update': typeof ApiProfileUpdateRoute
-  '/api/chama/$id/deactivate-member': typeof ApiChamaIdDeactivateMemberRoute
   '/api/chama/$id/members': typeof ApiChamaIdMembersRoute
+  '/api/chama/memberships/$id/deactivate': typeof ApiChamaMembershipsIdDeactivateRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/chama/create': typeof ApiChamaCreateRoute
-  '/api/chama/memberships': typeof ApiChamaMembershipsRoute
+  '/api/chama/memberships': typeof ApiChamaMembershipsRouteWithChildren
   '/api/profile/accept-invitation': typeof ApiProfileAcceptInvitationRoute
   '/api/profile/change-password': typeof ApiProfileChangePasswordRoute
   '/api/profile/invitations': typeof ApiProfileInvitationsRoute
   '/api/profile/invite': typeof ApiProfileInviteRoute
   '/api/profile/me': typeof ApiProfileMeRoute
   '/api/profile/update': typeof ApiProfileUpdateRoute
-  '/api/chama/$id/deactivate-member': typeof ApiChamaIdDeactivateMemberRoute
   '/api/chama/$id/members': typeof ApiChamaIdMembersRoute
+  '/api/chama/memberships/$id/deactivate': typeof ApiChamaMembershipsIdDeactivateRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/chama/create': typeof ApiChamaCreateRoute
-  '/api/chama/memberships': typeof ApiChamaMembershipsRoute
+  '/api/chama/memberships': typeof ApiChamaMembershipsRouteWithChildren
   '/api/profile/accept-invitation': typeof ApiProfileAcceptInvitationRoute
   '/api/profile/change-password': typeof ApiProfileChangePasswordRoute
   '/api/profile/invitations': typeof ApiProfileInvitationsRoute
   '/api/profile/invite': typeof ApiProfileInviteRoute
   '/api/profile/me': typeof ApiProfileMeRoute
   '/api/profile/update': typeof ApiProfileUpdateRoute
-  '/api/chama/$id/deactivate-member': typeof ApiChamaIdDeactivateMemberRoute
   '/api/chama/$id/members': typeof ApiChamaIdMembersRoute
+  '/api/chama/memberships/$id/deactivate': typeof ApiChamaMembershipsIdDeactivateRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -142,8 +142,8 @@ export interface FileRouteTypes {
     | '/api/profile/invite'
     | '/api/profile/me'
     | '/api/profile/update'
-    | '/api/chama/$id/deactivate-member'
     | '/api/chama/$id/members'
+    | '/api/chama/memberships/$id/deactivate'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -156,8 +156,8 @@ export interface FileRouteTypes {
     | '/api/profile/invite'
     | '/api/profile/me'
     | '/api/profile/update'
-    | '/api/chama/$id/deactivate-member'
     | '/api/chama/$id/members'
+    | '/api/chama/memberships/$id/deactivate'
   id:
     | '__root__'
     | '/'
@@ -170,22 +170,21 @@ export interface FileRouteTypes {
     | '/api/profile/invite'
     | '/api/profile/me'
     | '/api/profile/update'
-    | '/api/chama/$id/deactivate-member'
     | '/api/chama/$id/members'
+    | '/api/chama/memberships/$id/deactivate'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiChamaCreateRoute: typeof ApiChamaCreateRoute
-  ApiChamaMembershipsRoute: typeof ApiChamaMembershipsRoute
+  ApiChamaMembershipsRoute: typeof ApiChamaMembershipsRouteWithChildren
   ApiProfileAcceptInvitationRoute: typeof ApiProfileAcceptInvitationRoute
   ApiProfileChangePasswordRoute: typeof ApiProfileChangePasswordRoute
   ApiProfileInvitationsRoute: typeof ApiProfileInvitationsRoute
   ApiProfileInviteRoute: typeof ApiProfileInviteRoute
   ApiProfileMeRoute: typeof ApiProfileMeRoute
   ApiProfileUpdateRoute: typeof ApiProfileUpdateRoute
-  ApiChamaIdDeactivateMemberRoute: typeof ApiChamaIdDeactivateMemberRoute
   ApiChamaIdMembersRoute: typeof ApiChamaIdMembersRoute
 }
 
@@ -261,13 +260,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiProfileUpdateRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/chama/$id/deactivate-member': {
-      id: '/api/chama/$id/deactivate-member'
-      path: '/api/chama/$id/deactivate-member'
-      fullPath: '/api/chama/$id/deactivate-member'
-      preLoaderRoute: typeof ApiChamaIdDeactivateMemberRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/api/chama/$id/members': {
       id: '/api/chama/$id/members'
       path: '/api/chama/$id/members'
@@ -275,21 +267,38 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiChamaIdMembersRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/chama/memberships/$id/deactivate': {
+      id: '/api/chama/memberships/$id/deactivate'
+      path: '/$id/deactivate'
+      fullPath: '/api/chama/memberships/$id/deactivate'
+      preLoaderRoute: typeof ApiChamaMembershipsIdDeactivateRouteImport
+      parentRoute: typeof ApiChamaMembershipsRoute
+    }
   }
 }
+
+interface ApiChamaMembershipsRouteChildren {
+  ApiChamaMembershipsIdDeactivateRoute: typeof ApiChamaMembershipsIdDeactivateRoute
+}
+
+const ApiChamaMembershipsRouteChildren: ApiChamaMembershipsRouteChildren = {
+  ApiChamaMembershipsIdDeactivateRoute: ApiChamaMembershipsIdDeactivateRoute,
+}
+
+const ApiChamaMembershipsRouteWithChildren =
+  ApiChamaMembershipsRoute._addFileChildren(ApiChamaMembershipsRouteChildren)
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiChamaCreateRoute: ApiChamaCreateRoute,
-  ApiChamaMembershipsRoute: ApiChamaMembershipsRoute,
+  ApiChamaMembershipsRoute: ApiChamaMembershipsRouteWithChildren,
   ApiProfileAcceptInvitationRoute: ApiProfileAcceptInvitationRoute,
   ApiProfileChangePasswordRoute: ApiProfileChangePasswordRoute,
   ApiProfileInvitationsRoute: ApiProfileInvitationsRoute,
   ApiProfileInviteRoute: ApiProfileInviteRoute,
   ApiProfileMeRoute: ApiProfileMeRoute,
   ApiProfileUpdateRoute: ApiProfileUpdateRoute,
-  ApiChamaIdDeactivateMemberRoute: ApiChamaIdDeactivateMemberRoute,
   ApiChamaIdMembersRoute: ApiChamaIdMembersRoute,
 }
 export const routeTree = rootRouteImport

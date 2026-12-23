@@ -6,8 +6,8 @@ import { chama, CHAMA_TYPES, chamaMembership } from '#/db/schema'
 import { errorResponse, getSessionUser, readJsonBody } from '#/lib/http'
 
 const createChamaSchema = z.object({
-  name: z.string().trim().min(1).max(120),
-  description: z.string().trim().min(1).max(500),
+  name: z.string().trim().min(1),
+  description: z.string().trim().min(1),
   type: z.enum(CHAMA_TYPES),
   minContributionAmount: z.number().int().positive(),
 })

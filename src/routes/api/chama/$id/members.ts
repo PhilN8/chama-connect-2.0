@@ -1,10 +1,10 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { and, asc, eq, ilike, or  } from 'drizzle-orm'
-import type {SQL} from 'drizzle-orm';
+import { and, asc, eq, ilike, or } from 'drizzle-orm'
+import type { SQL } from 'drizzle-orm'
 
 import { db } from '#/db/index'
-import { CHAMA_ROLES, chamaMembership, user  } from '#/db/schema'
-import type {ChamaRole} from '#/db/schema';
+import { CHAMA_ROLES, chamaMembership, user } from '#/db/schema'
+import type { ChamaRole } from '#/db/schema'
 import { errorResponse } from '#/lib/http'
 import { requireActiveMembership } from '#/lib/membership'
 
@@ -46,7 +46,6 @@ export const Route = createFileRoute('/api/chama/$id/members')({
             userId: chamaMembership.userId,
             name: user.name,
             email: user.email,
-            phoneNumber: user.phoneNumber,
             role: chamaMembership.role,
             status: chamaMembership.status,
             joinedAt: chamaMembership.joinedAt,

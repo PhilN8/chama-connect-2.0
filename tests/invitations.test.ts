@@ -75,6 +75,7 @@ describe('invitations & joining (ticket 03)', () => {
     expect(res.body?.invitation?.status).toBe('PENDING')
     expect(res.body?.invitation?.role).toBe('TREASURER')
     expect(res.body?.invitation?.email).toBe(email)
+    expect(res.body?.invitation?.invitedById).toBeUndefined()
     const expiresInMs =
       new Date(res.body?.invitation?.expiresAt).getTime() - Date.now()
     expect(expiresInMs).toBeGreaterThan(47 * 60 * 60 * 1000)
@@ -203,13 +204,35 @@ describe('invitations & joining (ticket 03)', () => {
 
     const invitee = jar()
     await signUp(invitee, { email })
-    expectClientError(
-      await invitee.post('/api/profile/accept-invitation', { invitationId }),
-      410,
-    )
 
+    // List-time expiry: listing transitions the stale invitation to EXPIRED.
     const list = await invitee.get('/api/profile/invitations')
     expect(list.body?.invitations).toHaveLength(0)
+    expectClientError(
+      await invitee.post('/api/profile/accept-invitation', { invitationId }),
+      409,
+    )
+
+    // Accept-time expiry on a second, also-stale invitation.
+    const second = await invite(admin, chamaId, email)
+    expect(second.status).toBe(201)
+    const secondId = second.body?.invitation.id
+    const client2 = new Client({ connectionString: databaseUrl })
+    await client2.connect()
+    try {
+      await client2.query(
+        "update invitation set expires_at = now() - interval '1 hour' where id = $1",
+        [secondId],
+      )
+    } finally {
+      await client2.end()
+    }
+    expectClientError(
+      await invitee.post('/api/profile/accept-invitation', {
+        invitationId: secondId,
+      }),
+      410,
+    )
 
     const fresh = await invite(admin, chamaId, email)
     expect(fresh.status).toBe(201)
@@ -227,8 +250,8 @@ describe('invitations & joining (ticket 03)', () => {
     const membershipId = accepted.body?.membership.id
 
     const deactivated = await admin.post(
-      `/api/chama/${chamaId}/deactivate-member`,
-      { membershipId },
+      `/api/chama/memberships/${membershipId}/deactivate`,
+      {},
     )
     expect(deactivated.status).toBe(200)
 

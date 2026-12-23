@@ -55,10 +55,11 @@ export class CookieJar {
   }
 }
 
-let seq = 0
+let emailSeq = 0
+let phoneSeq = 0
 export function uniqueEmail() {
-  seq += 1
-  return `user${Date.now()}-${seq}@example.com`
+  emailSeq += 1
+  return `user${Date.now()}-${emailSeq}@example.com`
 }
 
 export function expectClientError(res: HttpResult, status: number) {
@@ -85,11 +86,11 @@ export async function signUp(
   jar: CookieJar,
   overrides: Record<string, unknown> = {},
 ): Promise<HttpResult> {
-  seq += 1
+  phoneSeq += 1
   return jar.post('/api/auth/sign-up/email', {
-    name: `User ${seq}`,
+    name: `User ${phoneSeq}`,
     email: uniqueEmail(),
-    phoneNumber: `+2547${String(10000000 + seq).slice(-8)}`,
+    phoneNumber: `+2547${String(10000000 + phoneSeq).slice(-8)}`,
     password: 'Password@123',
     ...overrides,
   })

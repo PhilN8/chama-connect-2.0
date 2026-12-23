@@ -1,18 +1,39 @@
 import { and, eq } from 'drizzle-orm'
 
 import { db } from '#/db/index'
-import { chamaMembership  } from '#/db/schema'
-import type {ChamaRole} from '#/db/schema';
+import { chamaMembership } from '#/db/schema'
 import { errorResponse, getSessionUser } from '#/lib/http'
+
+import type { ChamaRole } from '#/db/schema'
 
 export type SessionUser = NonNullable<
   Awaited<ReturnType<typeof getSessionUser>>
 >
 export type Membership = typeof chamaMembership.$inferSelect
+export type DbExecutor =
+  typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0]
 
 export type MembershipContext = {
   user: SessionUser
   membership: Membership
+}
+
+export async function findMembership(
+  executor: DbExecutor,
+  chamaId: string,
+  userId: string,
+): Promise<Membership | null> {
+  const rows = await executor
+    .select()
+    .from(chamaMembership)
+    .where(
+      and(
+        eq(chamaMembership.chamaId, chamaId),
+        eq(chamaMembership.userId, userId),
+      ),
+    )
+    .limit(1)
+  return rows[0] ?? null
 }
 
 type RequireResult =
@@ -33,19 +54,9 @@ export async function requireActiveMembership(
     return { ok: false, response: errorResponse('Unauthorized', 401) }
   }
 
-  const memberships = await db
-    .select()
-    .from(chamaMembership)
-    .where(
-      and(
-        eq(chamaMembership.chamaId, chamaId),
-        eq(chamaMembership.userId, sessionUser.id),
-      ),
-    )
-    .limit(1)
-  const membership = memberships[0]
+  const membership = await findMembership(db, chamaId, sessionUser.id)
 
-  if (memberships.length === 0 || membership.status !== 'ACTIVE') {
+  if (!membership || membership.status !== 'ACTIVE') {
     return {
       ok: false,
       response: errorResponse('Not an active member of this chama', 403),

@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { asc, eq } from 'drizzle-orm'
+import { and, asc, eq } from 'drizzle-orm'
 
 import { db } from '#/db/index'
 import { chama, chamaMembership } from '#/db/schema'
@@ -30,7 +30,12 @@ export const Route = createFileRoute('/api/chama/memberships')({
           })
           .from(chamaMembership)
           .innerJoin(chama, eq(chamaMembership.chamaId, chama.id))
-          .where(eq(chamaMembership.userId, sessionUser.id))
+          .where(
+            and(
+              eq(chamaMembership.userId, sessionUser.id),
+              eq(chamaMembership.status, 'ACTIVE'),
+            ),
+          )
           .orderBy(asc(chamaMembership.joinedAt))
 
         return Response.json({ memberships: rows })
