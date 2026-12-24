@@ -21,6 +21,7 @@ import { Route as ApiProfileInviteRouteImport } from './routes/api/profile/invit
 import { Route as ApiProfileMeRouteImport } from './routes/api/profile/me'
 import { Route as ApiProfileUpdateRouteImport } from './routes/api/profile/update'
 import { Route as ApiChamaIdMembersRouteImport } from './routes/api/chama/$id/members'
+import { Route as ApiChamaIdStatsRouteImport } from './routes/api/chama/$id/stats'
 import { Route as ApiContributionsIdVerifyRouteImport } from './routes/api/contributions/$id/verify'
 import { Route as ApiChamaMembershipsIdDeactivateRouteImport } from './routes/api/chama/memberships/$id/deactivate'
 
@@ -86,6 +87,11 @@ const ApiChamaIdMembersRoute = ApiChamaIdMembersRouteImport.update({
   path: '/api/chama/$id/members',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiChamaIdStatsRoute = ApiChamaIdStatsRouteImport.update({
+  id: '/api/chama/$id/stats',
+  path: '/api/chama/$id/stats',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiContributionsIdVerifyRoute =
   ApiContributionsIdVerifyRouteImport.update({
     id: '/$id/verify',
@@ -112,6 +118,7 @@ export interface FileRoutesByFullPath {
   '/api/profile/me': typeof ApiProfileMeRoute
   '/api/profile/update': typeof ApiProfileUpdateRoute
   '/api/chama/$id/members': typeof ApiChamaIdMembersRoute
+  '/api/chama/$id/stats': typeof ApiChamaIdStatsRoute
   '/api/contributions/$id/verify': typeof ApiContributionsIdVerifyRoute
   '/api/chama/memberships/$id/deactivate': typeof ApiChamaMembershipsIdDeactivateRoute
 }
@@ -128,6 +135,7 @@ export interface FileRoutesByTo {
   '/api/profile/me': typeof ApiProfileMeRoute
   '/api/profile/update': typeof ApiProfileUpdateRoute
   '/api/chama/$id/members': typeof ApiChamaIdMembersRoute
+  '/api/chama/$id/stats': typeof ApiChamaIdStatsRoute
   '/api/contributions/$id/verify': typeof ApiContributionsIdVerifyRoute
   '/api/chama/memberships/$id/deactivate': typeof ApiChamaMembershipsIdDeactivateRoute
 }
@@ -145,6 +153,7 @@ export interface FileRoutesById {
   '/api/profile/me': typeof ApiProfileMeRoute
   '/api/profile/update': typeof ApiProfileUpdateRoute
   '/api/chama/$id/members': typeof ApiChamaIdMembersRoute
+  '/api/chama/$id/stats': typeof ApiChamaIdStatsRoute
   '/api/contributions/$id/verify': typeof ApiContributionsIdVerifyRoute
   '/api/chama/memberships/$id/deactivate': typeof ApiChamaMembershipsIdDeactivateRoute
 }
@@ -163,6 +172,7 @@ export interface FileRouteTypes {
     | '/api/profile/me'
     | '/api/profile/update'
     | '/api/chama/$id/members'
+    | '/api/chama/$id/stats'
     | '/api/contributions/$id/verify'
     | '/api/chama/memberships/$id/deactivate'
   fileRoutesByTo: FileRoutesByTo
@@ -179,6 +189,7 @@ export interface FileRouteTypes {
     | '/api/profile/me'
     | '/api/profile/update'
     | '/api/chama/$id/members'
+    | '/api/chama/$id/stats'
     | '/api/contributions/$id/verify'
     | '/api/chama/memberships/$id/deactivate'
   id:
@@ -195,6 +206,7 @@ export interface FileRouteTypes {
     | '/api/profile/me'
     | '/api/profile/update'
     | '/api/chama/$id/members'
+    | '/api/chama/$id/stats'
     | '/api/contributions/$id/verify'
     | '/api/chama/memberships/$id/deactivate'
   fileRoutesById: FileRoutesById
@@ -212,6 +224,7 @@ export interface RootRouteChildren {
   ApiProfileMeRoute: typeof ApiProfileMeRoute
   ApiProfileUpdateRoute: typeof ApiProfileUpdateRoute
   ApiChamaIdMembersRoute: typeof ApiChamaIdMembersRoute
+  ApiChamaIdStatsRoute: typeof ApiChamaIdStatsRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -300,6 +313,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiChamaIdMembersRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/chama/$id/stats': {
+      id: '/api/chama/$id/stats'
+      path: '/api/chama/$id/stats'
+      fullPath: '/api/chama/$id/stats'
+      preLoaderRoute: typeof ApiChamaIdStatsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/contributions/$id/verify': {
       id: '/api/contributions/$id/verify'
       path: '/$id/verify'
@@ -352,6 +372,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiProfileMeRoute: ApiProfileMeRoute,
   ApiProfileUpdateRoute: ApiProfileUpdateRoute,
   ApiChamaIdMembersRoute: ApiChamaIdMembersRoute,
+  ApiChamaIdStatsRoute: ApiChamaIdStatsRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
