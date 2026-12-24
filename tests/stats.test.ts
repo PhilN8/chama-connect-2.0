@@ -24,6 +24,34 @@ async function adminWithChama(minContributionAmount = 500) {
   return { admin, chamaId: created.body?.chama.id as string }
 }
 
+async function deactivateNewMember(admin: CookieJar, chamaId: string) {
+  const joined = await joinViaInvitation(
+    admin,
+    chamaId,
+    uniqueEmail(),
+    'MEMBER',
+  )
+  const membershipId = joined.accepted.body?.membership?.id
+  expect(
+    (await admin.post(`/api/chama/memberships/${membershipId}/deactivate`, {}))
+      .status,
+  ).toBe(200)
+  return joined.invitee
+}
+
+async function addPendingMember(chamaId: string, name: string) {
+  const pending = await signedInUser(baseUrl, { name })
+  const pendingId = (await pending.get('/api/auth/get-session')).body?.user?.id
+  await insertMembershipRow(
+    databaseUrl,
+    chamaId,
+    pendingId,
+    'MEMBER',
+    'PENDING',
+  )
+  return pending
+}
+
 describe('chama stats (ticket 06)', () => {
   it('requires authentication and an active membership', async () => {
     const { admin, chamaId } = await adminWithChama()
@@ -37,36 +65,10 @@ describe('chama stats (ticket 06)', () => {
       403,
     )
 
-    const deactivated = await joinViaInvitation(
-      admin,
-      chamaId,
-      uniqueEmail(),
-      'MEMBER',
-    )
-    const membershipId = deactivated.accepted.body?.membership?.id
-    expect(
-      (
-        await admin.post(
-          `/api/chama/memberships/${membershipId}/deactivate`,
-          {},
-        )
-      ).status,
-    ).toBe(200)
-    expectClientError(
-      await deactivated.invitee.get(`/api/chama/${chamaId}/stats`),
-      403,
-    )
+    const deactivated = await deactivateNewMember(admin, chamaId)
+    expectClientError(await deactivated.get(`/api/chama/${chamaId}/stats`), 403)
 
-    const pending = await signedInUser(baseUrl, { name: 'Pending Stats' })
-    const pendingId = (await pending.get('/api/auth/get-session')).body?.user
-      ?.id
-    await insertMembershipRow(
-      databaseUrl,
-      chamaId,
-      pendingId,
-      'MEMBER',
-      'PENDING',
-    )
+    const pending = await addPendingMember(chamaId, 'Pending Stats')
     expectClientError(await pending.get(`/api/chama/${chamaId}/stats`), 403)
   })
 
@@ -90,32 +92,8 @@ describe('chama stats (ticket 06)', () => {
       await joinViaInvitation(admin, chamaId, uniqueEmail(), 'MEMBER')
     ).invitee
 
-    const deactivated = await joinViaInvitation(
-      admin,
-      chamaId,
-      uniqueEmail(),
-      'MEMBER',
-    )
-    const membershipId = deactivated.accepted.body?.membership?.id
-    expect(
-      (
-        await admin.post(
-          `/api/chama/memberships/${membershipId}/deactivate`,
-          {},
-        )
-      ).status,
-    ).toBe(200)
-
-    const pendingRow = await signedInUser(baseUrl, { name: 'Pending Stat' })
-    const pendingId = (await pendingRow.get('/api/auth/get-session')).body?.user
-      ?.id
-    await insertMembershipRow(
-      databaseUrl,
-      chamaId,
-      pendingId,
-      'MEMBER',
-      'PENDING',
-    )
+    await deactivateNewMember(admin, chamaId)
+    await addPendingMember(chamaId, 'Pending Stat')
 
     const submit = (amount: number, paymentMethod: string) =>
       member.post('/api/contributions', { chamaId, amount, paymentMethod })

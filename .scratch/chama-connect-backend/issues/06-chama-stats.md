@@ -4,7 +4,7 @@
 
 **Blocked by:** 05 (Contribution verification).
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] `GET /api/chama/:id/stats` returns the active member count for the chama (deactivated and pending memberships excluded)
 - [x] Stats return the total of `VERIFIED` contributions only, as an integer KES amount; pending and rejected amounts never count

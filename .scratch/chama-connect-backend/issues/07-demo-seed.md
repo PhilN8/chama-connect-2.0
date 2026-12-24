@@ -4,7 +4,7 @@
 
 **Blocked by:** 03 (Invitations & joining), 04 (Contributions: submit & list), 05 (Contribution verification).
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] Running the seed command creates the two original demo accounts (wajahiru.kamau@chamaconnect.io and odhiambo.okoth@chamaconnect.io) through Better-Auth, so both can actually log in with their original passwords
 - [x] Each demo user is seated so they can verify the other's contributions in at least one shared chama (Admin or Treasurer there, not merely Member)

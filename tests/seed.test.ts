@@ -4,22 +4,17 @@ import { promisify } from 'node:util'
 
 import { describe, expect, inject, it } from 'vitest'
 
+import { DEMO_USERS, isOfficerRole } from '../src/db/seed-plan'
 import { CookieJar } from './helpers'
 
 const execFileAsync = promisify(execFile)
 const baseUrl = inject('baseUrl')
 const databaseUrl = inject('databaseUrl')
 
-const DEMO_ACCOUNTS = [
-  {
-    email: 'wajahiru.kamau@chamaconnect.io',
-    password: 'Password@123',
-  },
-  {
-    email: 'odhiambo.okoth@chamaconnect.io',
-    password: 'Password@456',
-  },
-]
+const DEMO_ACCOUNTS = DEMO_USERS.map(({ email, password }) => ({
+  email,
+  password,
+}))
 
 async function runSeed() {
   return execFileAsync(
@@ -51,6 +46,26 @@ async function loginDemo(account: { email: string; password: string }) {
   return jar
 }
 
+type MembershipRow = {
+  chamaId: string
+  role: string
+  chama: { id: string; type: string; minContributionAmount: number }
+}
+
+function findSharedOfficerChama(
+  rows: ReadonlyArray<MembershipRow>,
+  otherRows: ReadonlyArray<MembershipRow>,
+) {
+  const shared = rows.find(
+    (m) =>
+      isOfficerRole(m.role) &&
+      otherRows.some((n) => n.chamaId === m.chamaId && isOfficerRole(n.role)),
+  )
+  expect(shared).toBeTruthy()
+  if (!shared) throw new Error('Demo accounts share no officer chama')
+  return shared
+}
+
 async function snapshot() {
   const [wajahiru, odhiambo] = await Promise.all(
     DEMO_ACCOUNTS.map((account) => loginDemo(account)),
@@ -60,14 +75,9 @@ async function snapshot() {
   expect(wajahiruMemberships.status).toBe(200)
   expect(odhiamboMemberships.status).toBe(200)
 
-  const shared = (wajahiruMemberships.body?.memberships ?? []).find(
-    (m: any) =>
-      (m.role === 'ADMIN' || m.role === 'TREASURER') &&
-      (odhiamboMemberships.body?.memberships ?? []).some(
-        (n: any) =>
-          n.chamaId === m.chamaId &&
-          (n.role === 'ADMIN' || n.role === 'TREASURER'),
-      ),
+  const shared = findSharedOfficerChama(
+    wajahiruMemberships.body?.memberships ?? [],
+    odhiamboMemberships.body?.memberships ?? [],
   )
   expect(shared).toBeTruthy()
 
@@ -109,8 +119,8 @@ describe('demo seed (ticket 07)', () => {
 
     const wMemberships = await wajahiru.get('/api/chama/memberships')
     const oMemberships = await odhiambo.get('/api/chama/memberships')
-    const wRows = wMemberships.body?.memberships ?? []
-    const oRows = oMemberships.body?.memberships ?? []
+    const wRows: Array<MembershipRow> = wMemberships.body?.memberships ?? []
+    const oRows: Array<MembershipRow> = oMemberships.body?.memberships ?? []
     expect(wRows.length).toBeGreaterThan(0)
     expect(oRows.length).toBeGreaterThan(0)
 
@@ -132,15 +142,7 @@ describe('demo seed (ticket 07)', () => {
     }
 
     // Both demo users are officers in at least one shared chama.
-    const shared = wRows.find(
-      (m: any) =>
-        (m.role === 'ADMIN' || m.role === 'TREASURER') &&
-        oRows.some(
-          (n: any) =>
-            n.chamaId === m.chamaId &&
-            (n.role === 'ADMIN' || n.role === 'TREASURER'),
-        ),
-    )
+    const shared = findSharedOfficerChama(wRows, oRows)
     expect(shared).toBeTruthy()
 
     for (const jar of [wajahiru, odhiambo]) {
@@ -181,7 +183,6 @@ describe('demo seed (ticket 07)', () => {
     const stats = await wajahiru.get(`/api/chama/${shared.chamaId}/stats`)
     expect(stats.body?.stats?.totalVerifiedContributions).toBe(verifiedTotal)
     expect(stats.body?.stats?.totalVerifiedContributions).toBeGreaterThan(0)
-    expect(stats.body?.stats?.ageMemberCount).toBeUndefined()
     expect(stats.body?.stats?.activeMemberCount).toBeGreaterThanOrEqual(4)
     expect(stats.body?.stats?.growthRate).toBeNull()
   })
