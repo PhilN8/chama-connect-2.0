@@ -4,12 +4,14 @@ import {
   CookieJar,
   createChama,
   expectClientError,
+  insertMembershipRow,
   joinViaInvitation,
   signedInUser,
   uniqueEmail,
 } from './helpers'
 
 const baseUrl = inject('baseUrl')
+const databaseUrl = inject('databaseUrl')
 
 function jar() {
   return new CookieJar(baseUrl)
@@ -107,13 +109,60 @@ describe('contribution verification (ticket 05)', () => {
     ).invitee
     const pending = await submitPending(member, chamaId)
 
+    // Outsiders and officers of unrelated chamas cannot learn the contribution exists.
     const outsider = await signedInUser(baseUrl)
-    expectClientError(await verify(outsider, pending), 403)
+    expectClientError(await verify(outsider, pending), 404)
 
     const otherAdmin = await signedInUser(baseUrl, { name: 'Other Admin' })
-    await createChama(otherAdmin, { name: 'Unrelated Chama' })
-    expectClientError(await verify(otherAdmin, pending), 403)
-    expect(admin).toBeTruthy()
+    expect(
+      (await createChama(otherAdmin, { name: 'Unrelated Chama' })).status,
+    ).toBe(201)
+    expectClientError(await verify(otherAdmin, pending), 404)
+
+    // An Admin elsewhere who is only a Member in this chama holds no officer rights.
+    const lesserRole = (
+      await joinViaInvitation(admin, chamaId, uniqueEmail(), 'MEMBER')
+    ).invitee
+    expect(
+      (await createChama(lesserRole, { name: 'Their Own Chama' })).status,
+    ).toBe(201)
+    expectClientError(await verify(lesserRole, pending), 403)
+  })
+
+  it('denies deactivated and pending officers', async () => {
+    const { admin, chamaId } = await adminWithChama()
+    const member = (
+      await joinViaInvitation(admin, chamaId, uniqueEmail(), 'MEMBER')
+    ).invitee
+    const pending = await submitPending(member, chamaId)
+
+    const deactivated = await joinViaInvitation(
+      admin,
+      chamaId,
+      uniqueEmail(),
+      'TREASURER',
+    )
+    const membershipId = deactivated.accepted.body?.membership?.id
+    const deactivation = await admin.post(
+      `/api/chama/memberships/${membershipId}/deactivate`,
+      {},
+    )
+    expect(deactivation.status).toBe(200)
+    expectClientError(await verify(deactivated.invitee, pending), 404)
+
+    const pendingOfficer = await signedInUser(baseUrl, {
+      name: 'Pending Treasurer',
+    })
+    const pendingOfficerId = (await pendingOfficer.get('/api/auth/get-session'))
+      .body?.user?.id
+    await insertMembershipRow(
+      databaseUrl,
+      chamaId,
+      pendingOfficerId,
+      'TREASURER',
+      'PENDING',
+    )
+    expectClientError(await verify(pendingOfficer, pending), 404)
   })
 
   it('rejects acting on already-decided contributions', async () => {

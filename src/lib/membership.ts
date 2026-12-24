@@ -36,14 +36,43 @@ export async function findMembership(
   return rows[0] ?? null
 }
 
+export type MembershipFailureReason =
+  'unauthenticated' | 'not-member' | 'insufficient-role'
+
 type RequireResult =
-  { ok: true; context: MembershipContext } | { ok: false; response: Response }
+  | { ok: true; context: MembershipContext }
+  | { ok: false; reason: MembershipFailureReason; response: Response }
 
 /**
  * Load the caller's membership for a chama from the database on every
- * request (never from the session) and require it to be ACTIVE, optionally
- * restricted to the given roles.
+ * request and require it to be ACTIVE, optionally restricted to the given
+ * roles.
  */
+export async function checkActiveMembership(
+  sessionUser: SessionUser,
+  chamaId: string,
+  roles?: ReadonlyArray<ChamaRole>,
+): Promise<RequireResult> {
+  const membership = await findMembership(db, chamaId, sessionUser.id)
+
+  if (!membership || membership.status !== 'ACTIVE') {
+    return {
+      ok: false,
+      reason: 'not-member',
+      response: errorResponse('Not an active member of this chama', 403),
+    }
+  }
+  if (roles && !roles.includes(membership.role as ChamaRole)) {
+    return {
+      ok: false,
+      reason: 'insufficient-role',
+      response: errorResponse('Insufficient permissions for this chama', 403),
+    }
+  }
+
+  return { ok: true, context: { user: sessionUser, membership } }
+}
+
 export async function requireActiveMembership(
   request: Request,
   chamaId: string,
@@ -51,23 +80,11 @@ export async function requireActiveMembership(
 ): Promise<RequireResult> {
   const sessionUser = await getSessionUser(request)
   if (!sessionUser) {
-    return { ok: false, response: errorResponse('Unauthorized', 401) }
-  }
-
-  const membership = await findMembership(db, chamaId, sessionUser.id)
-
-  if (!membership || membership.status !== 'ACTIVE') {
     return {
       ok: false,
-      response: errorResponse('Not an active member of this chama', 403),
+      reason: 'unauthenticated',
+      response: errorResponse('Unauthorized', 401),
     }
   }
-  if (roles && !roles.includes(membership.role as ChamaRole)) {
-    return {
-      ok: false,
-      response: errorResponse('Insufficient permissions for this chama', 403),
-    }
-  }
-
-  return { ok: true, context: { user: sessionUser, membership } }
+  return checkActiveMembership(sessionUser, chamaId, roles)
 }

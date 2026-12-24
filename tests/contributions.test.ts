@@ -4,12 +4,14 @@ import {
   CookieJar,
   createChama,
   expectClientError,
+  insertMembershipRow,
   joinViaInvitation,
   signedInUser,
   uniqueEmail,
 } from './helpers'
 
 const baseUrl = inject('baseUrl')
+const databaseUrl = inject('databaseUrl')
 
 function jar() {
   return new CookieJar(baseUrl)
@@ -133,13 +135,57 @@ describe('contributions: submit & list (ticket 04)', () => {
     expect(asMember.body?.contributions).toHaveLength(1)
     expect(asMember.body?.contributions[0]?.userId).toBe(memberId)
 
-    // A Member asking for another member's contributions still sees only own.
+    // A Member filtering by another member gets the empty intersection.
     const asMemberFiltered = await list(
       member,
       `chamaId=${chamaId}&memberId=${adminId}`,
     )
-    expect(asMemberFiltered.body?.contributions).toHaveLength(1)
-    expect(asMemberFiltered.body?.contributions[0]?.userId).toBe(memberId)
+    expect(asMemberFiltered.status).toBe(200)
+    expect(asMemberFiltered.body?.contributions).toHaveLength(0)
+
+    // Filtering by their own member id still returns their own contributions.
+    const asMemberOwn = await list(
+      member,
+      `chamaId=${chamaId}&memberId=${memberId}`,
+    )
+    expect(asMemberOwn.body?.contributions).toHaveLength(1)
+    expect(asMemberOwn.body?.contributions[0]?.userId).toBe(memberId)
+  })
+
+  it('denies deactivated and pending memberships submission and listing', async () => {
+    const { admin, chamaId } = await adminWithChama()
+    const deactivated = await joinViaInvitation(
+      admin,
+      chamaId,
+      uniqueEmail(),
+      'MEMBER',
+    )
+    const membershipId = deactivated.accepted.body?.membership?.id
+    const deactivation = await admin.post(
+      `/api/chama/memberships/${membershipId}/deactivate`,
+      {},
+    )
+    expect(deactivation.status).toBe(200)
+
+    expectClientError(await submit(deactivated.invitee, chamaId), 403)
+    expectClientError(
+      await list(deactivated.invitee, `chamaId=${chamaId}`),
+      403,
+    )
+
+    const pending = await signedInUser(baseUrl, { name: 'Pending Member' })
+    const pendingId = (await pending.get('/api/auth/get-session')).body?.user
+      ?.id
+    await insertMembershipRow(
+      databaseUrl,
+      chamaId,
+      pendingId,
+      'MEMBER',
+      'PENDING',
+    )
+
+    expectClientError(await submit(pending, chamaId), 403)
+    expectClientError(await list(pending, `chamaId=${chamaId}`), 403)
   })
 
   it('filters by member, amount range, date range, and status', async () => {
@@ -185,6 +231,21 @@ describe('contributions: submit & list (ticket 04)', () => {
 
     const futureOnly = await list(admin, `chamaId=${chamaId}&from=${future}`)
     expect(futureOnly.body?.contributions).toHaveLength(0)
+
+    // Inverted ranges are valid filters that simply match nothing.
+    const invertedAmounts = await list(
+      admin,
+      `chamaId=${chamaId}&minAmount=5000&maxAmount=600`,
+    )
+    expect(invertedAmounts.status).toBe(200)
+    expect(invertedAmounts.body?.contributions).toHaveLength(0)
+
+    const invertedDates = await list(
+      admin,
+      `chamaId=${chamaId}&from=${future}&to=${past}`,
+    )
+    expect(invertedDates.status).toBe(200)
+    expect(invertedDates.body?.contributions).toHaveLength(0)
   })
 
   it('rejects invalid filter values', async () => {

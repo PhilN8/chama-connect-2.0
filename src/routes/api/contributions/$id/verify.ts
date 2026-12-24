@@ -5,7 +5,7 @@ import { z } from 'zod'
 import { db } from '#/db/index'
 import { contribution } from '#/db/schema'
 import { errorResponse, getSessionUser, readJsonBody } from '#/lib/http'
-import { findMembership } from '#/lib/membership'
+import { checkActiveMembership } from '#/lib/membership'
 
 const verifySchema = z.object({
   action: z.enum(['VERIFIED', 'REJECTED']),
@@ -31,29 +31,21 @@ export const Route = createFileRoute('/api/contributions/$id/verify')({
         }
         const targetContribution = contributionRows[0]
 
-        const callerMembership = await findMembership(
-          db,
+        const access = await checkActiveMembership(
+          sessionUser,
           targetContribution.chamaId,
-          sessionUser.id,
+          ['ADMIN', 'TREASURER'],
         )
-        if (
-          !callerMembership ||
-          callerMembership.status !== 'ACTIVE' ||
-          (callerMembership.role !== 'ADMIN' &&
-            callerMembership.role !== 'TREASURER')
-        ) {
-          return errorResponse(
-            'Only an Admin or Treasurer of this chama can verify contributions',
-            403,
-          )
+        if (!access.ok) {
+          // Non-members cannot distinguish a real contribution from a missing one.
+          if (access.reason === 'not-member') {
+            return errorResponse('Contribution not found', 404)
+          }
+          return access.response
         }
 
         if (targetContribution.userId === sessionUser.id) {
           return errorResponse('You cannot verify your own contribution', 403)
-        }
-
-        if (targetContribution.status !== 'PENDING') {
-          return errorResponse('Contribution has already been decided', 409)
         }
 
         const updatedRows = await db

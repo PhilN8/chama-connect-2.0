@@ -1,6 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { and, desc, eq, gte, lte  } from 'drizzle-orm'
-import type {SQL} from 'drizzle-orm';
+import { and, desc, eq, gte, lte } from 'drizzle-orm'
 import { z } from 'zod'
 
 import { db } from '#/db/index'
@@ -9,10 +8,11 @@ import {
   CONTRIBUTION_STATUSES,
   contribution,
   PAYMENT_METHODS,
-  user,
 } from '#/db/schema'
 import { errorResponse, readJsonBody } from '#/lib/http'
 import { requireActiveMembership } from '#/lib/membership'
+
+import type { SQL } from 'drizzle-orm'
 
 const createContributionSchema = z.object({
   chamaId: z.string().min(1),
@@ -20,22 +20,25 @@ const createContributionSchema = z.object({
   paymentMethod: z.enum(PAYMENT_METHODS),
 })
 
-function parseAmountParam(
-  value: string | null,
-): { ok: true; value: number | null } | { ok: false } {
-  if (value === null) return { ok: true, value: null }
-  if (!/^\d+$/.test(value)) return { ok: false }
-  return { ok: true, value: Number.parseInt(value, 10) }
-}
+const amountParamSchema = z
+  .string()
+  .regex(/^\d+$/, 'Invalid amount filter')
+  .transform((value) => Number.parseInt(value, 10))
 
-function parseDateParam(
-  value: string | null,
-): { ok: true; value: Date | null } | { ok: false } {
-  if (value === null) return { ok: true, value: null }
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return { ok: false }
-  return { ok: true, value: date }
-}
+const dateParamSchema = z
+  .string()
+  .transform((value) => new Date(value))
+  .refine((date) => !Number.isNaN(date.getTime()), 'Invalid date filter')
+
+const listContributionsQuerySchema = z.object({
+  chamaId: z.string().min(1),
+  memberId: z.string().min(1).optional(),
+  status: z.enum(CONTRIBUTION_STATUSES).optional(),
+  minAmount: amountParamSchema.optional(),
+  maxAmount: amountParamSchema.optional(),
+  from: dateParamSchema.optional(),
+  to: dateParamSchema.optional(),
+})
 
 export const Route = createFileRoute('/api/contributions')({
   server: {
@@ -81,68 +84,43 @@ export const Route = createFileRoute('/api/contributions')({
 
       GET: async ({ request }) => {
         const url = new URL(request.url)
-        const chamaId = url.searchParams.get('chamaId')
-        if (!chamaId) {
-          return errorResponse('chamaId query parameter is required', 400)
+        const parsedQuery = listContributionsQuerySchema.safeParse(
+          Object.fromEntries(url.searchParams),
+        )
+        if (!parsedQuery.success) {
+          return errorResponse(
+            parsedQuery.error.issues[0]?.message ?? 'Invalid query parameters',
+            400,
+          )
         }
+        const { chamaId, memberId, status, minAmount, maxAmount, from, to } =
+          parsedQuery.data
 
         const access = await requireActiveMembership(request, chamaId)
         if (!access.ok) return access.response
         const { membership, user: sessionUser } = access.context
 
-        const statusParam = url.searchParams.get('status')
-        if (
-          statusParam !== null &&
-          !(CONTRIBUTION_STATUSES as ReadonlyArray<string>).includes(
-            statusParam,
-          )
-        ) {
-          return errorResponse('Invalid status filter', 400)
-        }
-
-        const minAmount = parseAmountParam(url.searchParams.get('minAmount'))
-        const maxAmount = parseAmountParam(url.searchParams.get('maxAmount'))
-        if (!minAmount.ok || !maxAmount.ok) {
-          return errorResponse('Invalid amount filter', 400)
-        }
-        if (
-          minAmount.value !== null &&
-          maxAmount.value !== null &&
-          minAmount.value > maxAmount.value
-        ) {
-          return errorResponse('minAmount must not exceed maxAmount', 400)
-        }
-
-        const from = parseDateParam(url.searchParams.get('from'))
-        const to = parseDateParam(url.searchParams.get('to'))
-        if (!from.ok || !to.ok) {
-          return errorResponse('Invalid date filter', 400)
-        }
-        if (from.value && to.value && from.value > to.value) {
-          return errorResponse('from must not be after to', 400)
-        }
-
         const conditions: Array<SQL> = [eq(contribution.chamaId, chamaId)]
         if (membership.role === 'MEMBER') {
           conditions.push(eq(contribution.userId, sessionUser.id))
-        } else {
-          const memberId = url.searchParams.get('memberId')
-          if (memberId) conditions.push(eq(contribution.userId, memberId))
         }
-        if (statusParam) {
-          conditions.push(eq(contribution.status, statusParam))
+        if (memberId) {
+          conditions.push(eq(contribution.userId, memberId))
         }
-        if (minAmount.value !== null) {
-          conditions.push(gte(contribution.amount, minAmount.value))
+        if (status) {
+          conditions.push(eq(contribution.status, status))
         }
-        if (maxAmount.value !== null) {
-          conditions.push(lte(contribution.amount, maxAmount.value))
+        if (minAmount !== undefined) {
+          conditions.push(gte(contribution.amount, minAmount))
         }
-        if (from.value) {
-          conditions.push(gte(contribution.createdAt, from.value))
+        if (maxAmount !== undefined) {
+          conditions.push(lte(contribution.amount, maxAmount))
         }
-        if (to.value) {
-          conditions.push(lte(contribution.createdAt, to.value))
+        if (from) {
+          conditions.push(gte(contribution.createdAt, from))
+        }
+        if (to) {
+          conditions.push(lte(contribution.createdAt, to))
         }
 
         const rows = await db
@@ -150,8 +128,6 @@ export const Route = createFileRoute('/api/contributions')({
             id: contribution.id,
             chamaId: contribution.chamaId,
             userId: contribution.userId,
-            contributorName: user.name,
-            contributorEmail: user.email,
             amount: contribution.amount,
             paymentMethod: contribution.paymentMethod,
             status: contribution.status,
@@ -159,7 +135,6 @@ export const Route = createFileRoute('/api/contributions')({
             updatedAt: contribution.updatedAt,
           })
           .from(contribution)
-          .innerJoin(user, eq(contribution.userId, user.id))
           .where(and(...conditions))
           .orderBy(desc(contribution.createdAt), desc(contribution.id))
 

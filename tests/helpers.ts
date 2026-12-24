@@ -1,3 +1,4 @@
+import { Client } from 'pg'
 import { expect } from 'vitest'
 
 export type Json = Record<string, any>
@@ -116,6 +117,26 @@ export async function joinViaInvitation(
   })
   expect(accepted.status).toBe(200)
   return { invitee, invited, accepted }
+}
+
+/** SETUP ONLY: seat a membership directly in the DB when no HTTP flow creates that state (e.g. PENDING). */
+export async function insertMembershipRow(
+  databaseUrl: string,
+  chamaId: string,
+  userId: string,
+  role: string,
+  status: string,
+) {
+  const client = new Client({ connectionString: databaseUrl })
+  await client.connect()
+  try {
+    await client.query(
+      'insert into chama_membership (id, chama_id, user_id, role, status) values ($1,$2,$3,$4,$5)',
+      [crypto.randomUUID(), chamaId, userId, role, status],
+    )
+  } finally {
+    await client.end()
+  }
 }
 
 export async function signUp(
