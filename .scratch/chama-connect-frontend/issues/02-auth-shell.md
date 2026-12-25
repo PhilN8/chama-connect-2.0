@@ -4,14 +4,14 @@
 
 **Blocked by:** 01 (Branch, guidance skill, and shadcn foundation).
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] A single typed API client foundation handles JSON calls and normalizes `{ error }` failures with HTTP status, with adapter unit tests written at the agreed HTTP-mocked seam
-- [ ] Shared auth-aware site header and footer render on public pages and show correct signed-in/signed-out navigation
-- [ ] Sign-up and sign-in use TanStack Form + Zod with aligned validation and clear inline/API errors
-- [ ] Sign-up omits `globalRole`, creates a session, and redirects to `/dashboard` with accurate copy
-- [ ] Demo shortcut signs in with `wajahiru.kamau@chamaconnect.io` / `Password@123`
-- [ ] Sign-in redirects only to internal `next` paths
-- [ ] Auth pages redirect signed-in users to the dashboard; dashboard routes redirect unauthenticated users to `/sign-in?next=...`
-- [ ] Dashboard shell placeholder includes sidebar navigation, mobile sheet, signed-in user greeting, and working sign-out
-- [ ] Lint, typecheck, checks, and build pass
+- [x] A single typed API client foundation handles JSON calls and normalizes `{ error }` failures with HTTP status, with adapter unit tests written at the agreed HTTP-mocked seam
+- [x] Shared auth-aware site header and footer render on public pages and show correct signed-in/signed-out navigation
+- [x] Sign-up and sign-in use TanStack Form + Zod with aligned validation and clear inline/API errors
+- [x] Sign-up omits `globalRole`, creates a session, and redirects to `/dashboard` with accurate copy
+- [x] Demo shortcut signs in with `wajahiru.kamau@chamaconnect.io` / `Password@123`
+- [x] Sign-in redirects only to internal `next` paths
+- [x] Auth pages redirect signed-in users to the dashboard; dashboard routes redirect unauthenticated users to `/sign-in?next=...`
+- [x] Dashboard shell placeholder includes sidebar navigation, mobile sheet, signed-in user greeting, and working sign-out
+- [x] Lint, typecheck, checks, and build pass
