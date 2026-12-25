@@ -1,4 +1,5 @@
 {
+  "exclude": ["to_add", "node_modules", ".output", ".nitro", "dist"],
   "include": [
     "**/*.ts",
     "**/*.tsx",
