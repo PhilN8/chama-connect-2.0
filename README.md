@@ -55,6 +55,30 @@ The build output is a self-contained Node server. To deploy, push the `.output/`
 
 For host-specific presets (Vercel, Netlify, Cloudflare, AWS Lambda, etc.) and tuning, see https://v3.nitro.build/deploy.
 
+## CI/CD
+
+The GitHub Actions workflow `.github/workflows/ci-cd.yml` runs on pull requests, pushes to `main`, and manual dispatches:
+
+1. **Verify** installs dependencies with `npm ci`, runs `check`, `lint`, `typecheck`, the PostgreSQL-backed test suite, and a production build.
+2. **Publish** runs on `main` only after verification passes. It builds the container image and pushes it to GitHub Container Registry as `ghcr.io/<owner>/<repo>:latest` and `ghcr.io/<owner>/<repo>:sha-<commit>`.
+
+The workflow uses a disposable PostgreSQL 17 service container via `TEST_DATABASE_URL` (no Docker-in-Docker for tests) and cancels superseded pull-request runs.
+
+The production image is self-contained and runs:
+
+```bash
+docker build -t chama-connect .
+docker run --rm -p 3000:3000 \
+  -e DATABASE_URL="postgresql://user:password@host:5432/chama_connect" \
+  -e BETTER_AUTH_URL="https://your-domain.example" \
+  -e BETTER_AUTH_SECRET="a-random-secret-at-least-32-characters" \
+  chama-connect
+```
+
+Apply database migrations with `npm run db:migrate` against the production database before rolling out a new image. The container exposes port `3000` and has a health check on `/api/auth/ok`.
+
+To deploy, point your host at the published GHCR image and configure the environment variables shown in `.env.example`.
+
 
 ## Setting up Better Auth
 
