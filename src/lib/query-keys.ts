@@ -1,5 +1,6 @@
 export const membershipsQueryKey = ['chama', 'memberships'] as const
 export const invitationsQueryKey = ['profile', 'invitations'] as const
+export const profileQueryKey = ['profile', 'me'] as const
 export const activeChamaCookieQueryKey = ['active-chama', 'cookie'] as const
 
 /** Shared prefix for every query scoped to a single chama (stats, members, contributions). */

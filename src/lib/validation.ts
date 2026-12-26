@@ -77,6 +77,32 @@ export const invitationDraftSchema = z.object({
 export type InvitationDraftInput = z.input<typeof invitationDraftSchema>
 export type InvitationDraft = z.output<typeof invitationDraftSchema>
 
+export const profileInfoSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(1, 'Name is required')
+    .max(100, 'Name must be at most 100 characters'),
+  phoneNumber: kenyanPhoneSchema,
+})
+
+export type ProfileInfoInput = z.input<typeof profileInfoSchema>
+export type ProfileInfo = z.output<typeof profileInfoSchema>
+
+export const changePasswordSchema = z
+  .object({
+    currentPassword: z.string().min(1, 'Current password is required'),
+    newPassword: passwordSchema,
+    confirmPassword: z.string().min(1, 'Confirm your new password'),
+  })
+  .refine((values) => values.newPassword === values.confirmPassword, {
+    message: "Passwords don't match",
+    path: ['confirmPassword'],
+  })
+
+export type ChangePasswordValues = z.input<typeof changePasswordSchema>
+export type ChangePasswordPayload = z.output<typeof changePasswordSchema>
+
 /** Only allow internal application paths as post-sign-in destinations. */
 export function safeNextPath(
   value: string | null | undefined,
