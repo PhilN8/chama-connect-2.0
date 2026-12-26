@@ -33,6 +33,43 @@ export const MEMBERSHIP_STATUS_LABELS: Record<MembershipStatus, string> = {
   DEACTIVATED: 'Deactivated',
 }
 
+export const PAYMENT_METHODS = ['CASH', 'MPESA'] as const
+export type PaymentMethod = (typeof PAYMENT_METHODS)[number]
+
+export const CONTRIBUTION_STATUSES = [
+  'PENDING',
+  'VERIFIED',
+  'REJECTED',
+  'SELF_VERIFIED',
+] as const
+export type ContributionStatus = (typeof CONTRIBUTION_STATUSES)[number]
+
+export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
+  CASH: 'Cash',
+  MPESA: 'M-Pesa',
+}
+
+export const CONTRIBUTION_STATUS_LABELS: Record<ContributionStatus, string> = {
+  PENDING: 'Pending',
+  VERIFIED: 'Verified',
+  REJECTED: 'Rejected',
+  SELF_VERIFIED: 'Self verified',
+}
+
+export function parsePaymentMethod(value: string): PaymentMethod {
+  if ((PAYMENT_METHODS as readonly string[]).includes(value)) {
+    return value as PaymentMethod
+  }
+  throw new Error(`Unexpected payment method: ${value}`)
+}
+
+export function parseContributionStatus(value: string): ContributionStatus {
+  if ((CONTRIBUTION_STATUSES as readonly string[]).includes(value)) {
+    return value as ContributionStatus
+  }
+  throw new Error(`Unexpected contribution status: ${value}`)
+}
+
 export function parseChamaType(value: string): ChamaType {
   if ((CHAMA_TYPES as readonly string[]).includes(value)) {
     return value as ChamaType

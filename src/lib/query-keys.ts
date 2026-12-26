@@ -23,3 +23,26 @@ export function chamaMembersQueryKey(
     params.role ?? '',
   ] as const
 }
+
+export function chamaContributionsQueryKey(
+  chamaId: string,
+  params: {
+    memberId?: string
+    status?: string
+    minAmount?: number
+    maxAmount?: number
+    from?: Date
+    to?: Date
+  } = {},
+) {
+  return [
+    ...chamaScopeQueryKey(chamaId),
+    'contributions',
+    params.memberId ?? '',
+    params.status ?? '',
+    params.minAmount === undefined ? '' : String(params.minAmount),
+    params.maxAmount === undefined ? '' : String(params.maxAmount),
+    params.from?.toISOString() ?? '',
+    params.to?.toISOString() ?? '',
+  ] as const
+}

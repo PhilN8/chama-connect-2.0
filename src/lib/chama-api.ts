@@ -2,14 +2,18 @@ import { apiGet, apiPost } from '#/lib/api'
 import {
   parseChamaRole,
   parseChamaType,
+  parseContributionStatus,
   parseInvitationStatus,
   parseMembershipStatus,
+  parsePaymentMethod,
 } from '#/lib/chama-types'
 import type {
   ChamaRole,
   ChamaType,
+  ContributionStatus,
   InvitationStatus,
   MembershipStatus,
+  PaymentMethod,
 } from '#/lib/chama-types'
 import type { ChamaDetails } from '#/lib/validation'
 
@@ -165,6 +169,45 @@ export interface MemberListParams {
   search?: string
   role?: ChamaRole
 }
+
+export interface ContributionDto {
+  id: string
+  chamaId: string
+  userId: string
+  amount: number
+  paymentMethod: string
+  status: string
+  createdAt: string
+  updatedAt?: string
+}
+
+export interface Contribution {
+  id: string
+  chamaId: string
+  userId: string
+  amount: number
+  paymentMethod: PaymentMethod
+  status: ContributionStatus
+  createdAt: Date
+  updatedAt?: Date
+}
+
+export interface ContributionListParams {
+  memberId?: string
+  status?: ContributionStatus
+  minAmount?: number
+  maxAmount?: number
+  from?: Date
+  to?: Date
+}
+
+export interface RecordContributionInput {
+  chamaId: string
+  amount: number
+  paymentMethod: PaymentMethod
+}
+
+export type ContributionDecision = 'VERIFIED' | 'REJECTED'
 
 export function toCreateChamaRequest(
   details: ChamaDetails,
@@ -339,6 +382,69 @@ export async function deactivateChamaMembership(
     {},
   )
   return toMembershipRecord(response.membership)
+}
+
+export function toContribution(dto: ContributionDto): Contribution {
+  return {
+    id: dto.id,
+    chamaId: dto.chamaId,
+    userId: dto.userId,
+    amount: dto.amount,
+    paymentMethod: parsePaymentMethod(dto.paymentMethod),
+    status: parseContributionStatus(dto.status),
+    createdAt: new Date(dto.createdAt),
+    updatedAt: dto.updatedAt ? new Date(dto.updatedAt) : undefined,
+  }
+}
+
+export function toContributionsSearchParams(
+  chamaId: string,
+  params: ContributionListParams,
+): URLSearchParams {
+  const searchParams = new URLSearchParams({ chamaId })
+  if (params.memberId) searchParams.set('memberId', params.memberId)
+  if (params.status) searchParams.set('status', params.status)
+  if (params.minAmount !== undefined) {
+    searchParams.set('minAmount', String(params.minAmount))
+  }
+  if (params.maxAmount !== undefined) {
+    searchParams.set('maxAmount', String(params.maxAmount))
+  }
+  if (params.from) searchParams.set('from', params.from.toISOString())
+  if (params.to) searchParams.set('to', params.to.toISOString())
+  return searchParams
+}
+
+export async function listContributions(
+  chamaId: string,
+  params: ContributionListParams = {},
+): Promise<Contribution[]> {
+  const query = toContributionsSearchParams(chamaId, params).toString()
+  const response = await apiGet<{ contributions: ContributionDto[] }>(
+    `/api/contributions?${query}`,
+  )
+  return response.contributions.map(toContribution)
+}
+
+export async function recordContribution(
+  input: RecordContributionInput,
+): Promise<Contribution> {
+  const response = await apiPost<{ contribution: ContributionDto }>(
+    '/api/contributions',
+    input,
+  )
+  return toContribution(response.contribution)
+}
+
+export async function verifyContribution(
+  contributionId: string,
+  action: ContributionDecision,
+): Promise<Contribution> {
+  const response = await apiPost<{ contribution: ContributionDto }>(
+    `/api/contributions/${encodeURIComponent(contributionId)}/verify`,
+    { action },
+  )
+  return toContribution(response.contribution)
 }
 
 export async function acceptInvitation(

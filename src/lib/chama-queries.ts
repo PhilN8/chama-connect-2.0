@@ -13,11 +13,21 @@ import {
   inviteChamaMember,
   listChamaMembers,
   listChamaMemberships,
+  listContributions,
   listPendingInvitations,
+  recordContribution,
+  verifyContribution,
 } from '#/lib/chama-api'
-import type { InviteMemberInput, MemberListParams } from '#/lib/chama-api'
+import type {
+  ContributionDecision,
+  ContributionListParams,
+  InviteMemberInput,
+  MemberListParams,
+  RecordContributionInput,
+} from '#/lib/chama-api'
 import {
   activeChamaCookieQueryKey,
+  chamaContributionsQueryKey,
   chamaMembersQueryKey,
   chamaScopeQueryKey,
   chamaStatsQueryKey,
@@ -127,6 +137,68 @@ export function useDeactivateMembershipMutation(chamaId: string | null) {
         })
       }
       void queryClient.invalidateQueries({ queryKey: membershipsQueryKey })
+    },
+  })
+}
+
+export function chamaContributionsQueryOptions(
+  chamaId: string,
+  params: ContributionListParams = {},
+) {
+  return queryOptions({
+    queryKey: chamaContributionsQueryKey(chamaId, params),
+    queryFn: () => listContributions(chamaId, params),
+  })
+}
+
+export function useChamaContributionsQuery(
+  chamaId: string | null,
+  params: ContributionListParams = {},
+) {
+  return useQuery({
+    ...chamaContributionsQueryOptions(chamaId ?? '', params),
+    enabled: Boolean(chamaId),
+    placeholderData: keepPreviousData,
+  })
+}
+
+export function useRecordContributionMutation(chamaId: string | null) {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: (
+      input: Pick<RecordContributionInput, 'amount' | 'paymentMethod'>,
+    ) => {
+      if (!chamaId) throw new Error('No active chama')
+      return recordContribution({ ...input, chamaId })
+    },
+    onSuccess: () => {
+      if (chamaId) {
+        void queryClient.invalidateQueries({
+          queryKey: chamaScopeQueryKey(chamaId),
+        })
+      }
+    },
+  })
+}
+
+export function useVerifyContributionMutation(chamaId: string | null) {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: ({
+      contributionId,
+      action,
+    }: {
+      contributionId: string
+      action: ContributionDecision
+    }) => verifyContribution(contributionId, action),
+    onSuccess: () => {
+      if (chamaId) {
+        void queryClient.invalidateQueries({
+          queryKey: chamaScopeQueryKey(chamaId),
+        })
+      }
     },
   })
 }
