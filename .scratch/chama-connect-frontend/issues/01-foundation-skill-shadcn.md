@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately).
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [x] Work is on a new `feat/frontend-port` branch created from `main`; the accidental generated-route-tree diff is restored
 - [x] The raw legacy folder remains untracked and is never committed

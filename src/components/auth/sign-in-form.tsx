@@ -1,30 +1,35 @@
 import { useState } from 'react'
 import { Link, useRouter } from '@tanstack/react-router'
 import { revalidateLogic, useForm } from '@tanstack/react-form'
-import { useQueryClient } from '@tanstack/react-query'
 import { AlertCircle, CheckCircle, User } from 'lucide-react'
-import { toast } from 'sonner'
 
+import { useAuthSubmission } from '#/components/auth/use-auth-submission'
+import { FormTextField } from '#/components/forms/form-text-field'
 import { authClient } from '#/lib/auth-client'
-import { fieldErrorMessage, getErrorMessage } from '#/lib/errors'
-import { sessionQueryKey } from '#/lib/session'
+import {
+  firstVisibleError,
+  focusFirstInvalidField,
+  visibleFieldError,
+} from '#/lib/form-helpers'
 import { safeNextPath, signInSchema } from '#/lib/validation'
 import type { SignInValues } from '#/lib/validation'
-import { cn } from '#/lib/utils'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { FormFieldError } from '#/components/forms/form-field-error'
 
 const DEMO_EMAIL = 'wajahiru.kamau@chamaconnect.io'
 const DEMO_PASSWORD = 'Password@123'
 
+const fieldOrder = ['email', 'password'] as const
+
 export function SignInForm({ next }: { next?: string }) {
   const router = useRouter()
-  const queryClient = useQueryClient()
-  const [apiError, setApiError] = useState('')
-  const [isSuccess, setIsSuccess] = useState(false)
   const [demoPending, setDemoPending] = useState(false)
+
+  const { apiError, isSuccess, submit } = useAuthSubmission({
+    successMessage: 'Signed in',
+    successDescription: 'Welcome back. Redirecting to your dashboard.',
+    errorFallback: 'Sign in failed',
+    onAuthenticated: () => router.navigate({ href: safeNextPath(next) }),
+  })
 
   const form = useForm({
     defaultValues: { email: '', password: '' } satisfies SignInValues,
@@ -33,73 +38,30 @@ export function SignInForm({ next }: { next?: string }) {
       modeAfterSubmission: 'change',
     }),
     validators: { onDynamic: signInSchema },
+    onSubmitInvalid: ({ formApi }) => {
+      focusFirstInvalidField(formApi.getAllErrors().fields)
+    },
     onSubmit: async ({ value }) => {
-      setApiError('')
-      setIsSuccess(false)
-
-      try {
-        const values = signInSchema.parse(value)
-        const { error } = await authClient.signIn.email({
+      const values = signInSchema.parse(value)
+      await submit(
+        authClient.signIn.email({
           email: values.email,
           password: values.password,
-        })
-
-        if (error) {
-          const message = getErrorMessage(error, 'Sign in failed')
-          setApiError(message)
-          toast.error(message)
-          return
-        }
-
-        setIsSuccess(true)
-        toast.success('Signed in', {
-          description: 'Welcome back. Redirecting to your dashboard.',
-        })
-        await queryClient.invalidateQueries({ queryKey: sessionQueryKey })
-        await router.navigate({ href: safeNextPath(next) })
-      } catch (error) {
-        if (error instanceof Error && error.name === 'ApiError') {
-          setApiError(error.message)
-          toast.error(error.message)
-          return
-        }
-        setApiError('Network error. Please try again.')
-        toast.error('Network error', {
-          description: 'Please check your connection and try again.',
-        })
-      }
+        }),
+      )
     },
   })
 
   const handleDemoSignIn = async () => {
-    setApiError('')
-    setIsSuccess(false)
     setDemoPending(true)
-
     try {
-      const { error } = await authClient.signIn.email({
-        email: DEMO_EMAIL,
-        password: DEMO_PASSWORD,
-      })
-
-      if (error) {
-        const message = getErrorMessage(error, 'Demo sign in failed')
-        setApiError(message)
-        toast.error(message)
-        return
-      }
-
-      setIsSuccess(true)
-      toast.success('Signed in as demo user', {
-        description: 'Welcome back. Redirecting to your dashboard.',
-      })
-      await queryClient.invalidateQueries({ queryKey: sessionQueryKey })
-      await router.navigate({ href: safeNextPath(next) })
-    } catch {
-      setApiError('Network error. Please try again.')
-      toast.error('Network error', {
-        description: 'Please check your connection and try again.',
-      })
+      await submit(
+        authClient.signIn.email({
+          email: DEMO_EMAIL,
+          password: DEMO_PASSWORD,
+        }),
+        { successMessage: 'Signed in as demo user' },
+      )
     } finally {
       setDemoPending(false)
     }
@@ -107,15 +69,22 @@ export function SignInForm({ next }: { next?: string }) {
 
   return (
     <form.Subscribe
-      selector={(state) => ({
-        isSubmitting: state.isSubmitting,
-        attempted: state.submissionAttempts > 0,
-      })}
+      selector={(state) => {
+        const attempted = state.submissionAttempts > 0
+        return {
+          isSubmitting: state.isSubmitting,
+          attempted,
+          errorSummary: firstVisibleError(
+            state.fieldMeta,
+            fieldOrder,
+            attempted,
+          ),
+        }
+      }}
     >
-      {({ isSubmitting, attempted }) => (
+      {({ isSubmitting, attempted, errorSummary }) => (
         <form
           aria-labelledby="sign-in-title"
-          method="POST"
           noValidate
           onSubmit={(event) => {
             event.preventDefault()
@@ -188,100 +157,44 @@ export function SignInForm({ next }: { next?: string }) {
             </div>
           )}
 
+          <p aria-live="polite" className="sr-only">
+            {errorSummary ?? ''}
+          </p>
+
           <div className="space-y-4">
             <form.Field name="email">
-              {(field) => {
-                const error =
-                  field.state.meta.isBlurred ||
-                  field.state.meta.isTouched ||
-                  attempted
-                    ? fieldErrorMessage(field.state.meta.errors)
-                    : undefined
-                return (
-                  <div className="flex flex-col gap-1.5">
-                    <Label htmlFor={field.name}>
-                      Email Address{' '}
-                      <span aria-hidden="true" className="text-red-500">
-                        *
-                      </span>
-                    </Label>
-                    <Input
-                      id={field.name}
-                      name={field.name}
-                      type="email"
-                      inputMode="email"
-                      autoComplete="email"
-                      autoCapitalize="none"
-                      spellCheck={false}
-                      placeholder="you@example.com"
-                      required
-                      value={field.state.value}
-                      onChange={(event) =>
-                        field.handleChange(event.target.value)
-                      }
-                      onBlur={field.handleBlur}
-                      aria-invalid={error ? true : undefined}
-                      aria-describedby={
-                        error ? `${field.name}-error` : undefined
-                      }
-                      className={cn(
-                        'h-auto rounded-lg border-emerald-200 bg-emerald-50/60 px-4 py-2 dark:border-emerald-800/50 dark:bg-emerald-900/20',
-                        error && 'border-red-500',
-                      )}
-                    />
-                    <FormFieldError
-                      id={`${field.name}-error`}
-                      message={error}
-                    />
-                  </div>
-                )
-              }}
+              {(field) => (
+                <FormTextField
+                  id={field.name}
+                  label="Email Address"
+                  type="email"
+                  inputMode="email"
+                  autoComplete="email"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  placeholder="you@example.com"
+                  value={field.state.value}
+                  onChange={(value) => field.handleChange(value)}
+                  onBlur={field.handleBlur}
+                  error={visibleFieldError(field.state.meta, attempted)}
+                />
+              )}
             </form.Field>
 
             <form.Field name="password">
-              {(field) => {
-                const error =
-                  field.state.meta.isBlurred ||
-                  field.state.meta.isTouched ||
-                  attempted
-                    ? fieldErrorMessage(field.state.meta.errors)
-                    : undefined
-                return (
-                  <div className="flex flex-col gap-1.5">
-                    <Label htmlFor={field.name}>
-                      Password{' '}
-                      <span aria-hidden="true" className="text-red-500">
-                        *
-                      </span>
-                    </Label>
-                    <Input
-                      id={field.name}
-                      name={field.name}
-                      type="password"
-                      autoComplete="current-password"
-                      placeholder="Enter your password"
-                      required
-                      value={field.state.value}
-                      onChange={(event) =>
-                        field.handleChange(event.target.value)
-                      }
-                      onBlur={field.handleBlur}
-                      aria-invalid={error ? true : undefined}
-                      aria-describedby={
-                        error ? `${field.name}-error` : undefined
-                      }
-                      className={cn(
-                        'h-auto rounded-lg border-emerald-200 bg-emerald-50/60 px-4 py-2 dark:border-emerald-800/50 dark:bg-emerald-900/20',
-                        error && 'border-red-500',
-                      )}
-                    />
-                    <FormFieldError
-                      id={`${field.name}-error`}
-                      message={error}
-                    />
-                  </div>
-                )
-              }}
+              {(field) => (
+                <FormTextField
+                  id={field.name}
+                  label="Password"
+                  type="password"
+                  autoComplete="current-password"
+                  placeholder="Enter your password"
+                  value={field.state.value}
+                  onChange={(value) => field.handleChange(value)}
+                  onBlur={field.handleBlur}
+                  error={visibleFieldError(field.state.meta, attempted)}
+                />
+              )}
             </form.Field>
           </div>
 

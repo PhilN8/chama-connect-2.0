@@ -42,7 +42,11 @@ function ContactPage() {
     <div className="min-h-screen bg-linear-to-br from-emerald-50 via-white to-cyan-50 text-emerald-950 dark:from-emerald-950 dark:via-zinc-950 dark:to-cyan-950 dark:text-emerald-100">
       <SiteHeader />
 
-      <main className="w-full px-4 py-10 sm:px-6 lg:px-8">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="w-full px-4 py-10 focus:outline-none sm:px-6 lg:px-8"
+      >
         <section className="mx-auto max-w-5xl space-y-8">
           <div className="space-y-3 text-center">
             <p className="text-xs font-semibold tracking-[0.18em] text-emerald-700 uppercase dark:text-emerald-300">

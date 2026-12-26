@@ -1,7 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { CheckCircle } from 'lucide-react'
 
-import { useSession } from '#/lib/session'
+import { displayNameFor, useSession } from '#/lib/session'
 
 export const Route = createFileRoute('/dashboard/')({
   head: () => ({
@@ -15,7 +15,7 @@ export const Route = createFileRoute('/dashboard/')({
 
 function DashboardPage() {
   const { data: user } = useSession()
-  const displayName = user?.name || user?.email || 'there'
+  const displayName = displayNameFor(user)
 
   return (
     <div className="w-full px-2 py-8 sm:px-4 sm:py-12">

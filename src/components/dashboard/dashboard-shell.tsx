@@ -14,7 +14,7 @@ import { toast } from 'sonner'
 
 import { authClient } from '#/lib/auth-client'
 import { getErrorMessage } from '#/lib/errors'
-import { useSession } from '#/lib/session'
+import { displayNameFor, useSession } from '#/lib/session'
 import { cn } from '#/lib/utils'
 import {
   Sheet,
@@ -113,7 +113,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [isLoggingOut, setIsLoggingOut] = useState(false)
 
-  const displayName = user?.name || user?.email || 'there'
+  const displayName = displayNameFor(user)
   const firstName = displayName.split(' ')[0]
 
   const handleLogout = async () => {
@@ -141,6 +141,12 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-screen bg-white dark:bg-zinc-950">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-zinc-900 focus:shadow-lg dark:focus:bg-zinc-900 dark:focus:text-zinc-100"
+      >
+        Skip to main content
+      </a>
       <div className="flex h-screen w-full overflow-hidden">
         <aside className="hidden md:flex md:w-72 md:flex-col md:border-r md:border-zinc-200 md:bg-white/95 md:p-5 md:dark:border-zinc-800 md:dark:bg-zinc-950/95">
           <SidebarContent
@@ -185,7 +191,13 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
             </div>
           </header>
 
-          <main className="flex-1 overflow-y-auto p-4 md:p-6">{children}</main>
+          <main
+            id="main-content"
+            tabIndex={-1}
+            className="flex-1 overflow-y-auto p-4 focus:outline-none md:p-6"
+          >
+            {children}
+          </main>
         </div>
       </div>
     </div>

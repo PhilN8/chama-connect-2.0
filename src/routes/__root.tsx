@@ -30,6 +30,10 @@ export const Route = createRootRouteWithContext<MyRouterContext>()({
         charSet: 'utf-8',
       },
       {
+        name: 'color-scheme',
+        content: 'light dark',
+      },
+      {
         name: 'viewport',
         content: 'width=device-width, initial-scale=1',
       },

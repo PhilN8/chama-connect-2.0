@@ -14,3 +14,9 @@ export const sessionQueryOptions = queryOptions({
 export function useSession() {
   return useQuery(sessionQueryOptions)
 }
+
+export function displayNameFor(
+  user?: { name?: string | null; email?: string | null } | null,
+): string {
+  return user?.name || user?.email || 'there'
+}
