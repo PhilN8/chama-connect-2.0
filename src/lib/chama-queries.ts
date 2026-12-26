@@ -1,4 +1,5 @@
 import {
+  keepPreviousData,
   queryOptions,
   useMutation,
   useQuery,
@@ -7,12 +8,17 @@ import {
 
 import {
   acceptInvitation,
+  deactivateChamaMembership,
   getChamaStats,
+  inviteChamaMember,
+  listChamaMembers,
   listChamaMemberships,
   listPendingInvitations,
 } from '#/lib/chama-api'
+import type { InviteMemberInput, MemberListParams } from '#/lib/chama-api'
 import {
   activeChamaCookieQueryKey,
+  chamaMembersQueryKey,
   chamaScopeQueryKey,
   chamaStatsQueryKey,
   invitationsQueryKey,
@@ -65,6 +71,62 @@ export function useAcceptInvitationMutation() {
       void queryClient.invalidateQueries({
         queryKey: chamaScopeQueryKey(result.membership.chamaId),
       })
+    },
+  })
+}
+
+export function chamaMembersQueryOptions(
+  chamaId: string,
+  params: MemberListParams = {},
+) {
+  const normalizedParams: MemberListParams = {
+    search: params.search?.trim() || undefined,
+    role: params.role,
+  }
+  return queryOptions({
+    queryKey: chamaMembersQueryKey(chamaId, normalizedParams),
+    queryFn: () => listChamaMembers(chamaId, normalizedParams),
+  })
+}
+
+export function useChamaMembersQuery(
+  chamaId: string | null,
+  params: MemberListParams = {},
+) {
+  return useQuery({
+    ...chamaMembersQueryOptions(chamaId ?? '', params),
+    enabled: Boolean(chamaId),
+    placeholderData: keepPreviousData,
+  })
+}
+
+export function useInviteMemberMutation(chamaId: string | null) {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: (input: Pick<InviteMemberInput, 'email' | 'role'>) => {
+      if (!chamaId) throw new Error('No active chama')
+      return inviteChamaMember({ ...input, chamaId })
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: invitationsQueryKey })
+    },
+  })
+}
+
+export function useDeactivateMembershipMutation(chamaId: string | null) {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: (membershipId: string) =>
+      deactivateChamaMembership(membershipId),
+    onSuccess: () => {
+      if (chamaId) {
+        void queryClient.invalidateQueries({
+          queryKey: chamaScopeQueryKey(chamaId),
+        })
+      }
+      void queryClient.invalidateQueries({ queryKey: membershipsQueryKey })
     },
   })
 }

@@ -27,6 +27,12 @@ export const CHAMA_ROLE_LABELS: Record<ChamaRole, string> = {
   MEMBER: 'Member',
 }
 
+export const MEMBERSHIP_STATUS_LABELS: Record<MembershipStatus, string> = {
+  ACTIVE: 'Active',
+  PENDING: 'Pending',
+  DEACTIVATED: 'Deactivated',
+}
+
 export function parseChamaType(value: string): ChamaType {
   if ((CHAMA_TYPES as readonly string[]).includes(value)) {
     return value as ChamaType

@@ -141,6 +141,31 @@ export interface AcceptInvitationResult {
   membership: MembershipRecord
 }
 
+export interface MemberDto {
+  membershipId: string
+  userId: string
+  name: string
+  email: string
+  role: string
+  status: string
+  joinedAt: string
+}
+
+export interface Member {
+  membershipId: string
+  userId: string
+  name: string
+  email: string
+  role: ChamaRole
+  status: MembershipStatus
+  joinedAt: Date
+}
+
+export interface MemberListParams {
+  search?: string
+  role?: ChamaRole
+}
+
 export function toCreateChamaRequest(
   details: ChamaDetails,
 ): CreateChamaRequest {
@@ -270,6 +295,50 @@ export async function listPendingInvitations(): Promise<PendingInvitation[]> {
     '/api/profile/invitations',
   )
   return response.invitations.map(toPendingInvitation)
+}
+
+export function toMember(dto: MemberDto): Member {
+  return {
+    membershipId: dto.membershipId,
+    userId: dto.userId,
+    name: dto.name,
+    email: dto.email,
+    role: parseChamaRole(dto.role),
+    status: parseMembershipStatus(dto.status),
+    joinedAt: new Date(dto.joinedAt),
+  }
+}
+
+export function toMembersSearchParams(
+  params: MemberListParams,
+): URLSearchParams {
+  const searchParams = new URLSearchParams()
+  const search = params.search?.trim()
+  if (search) searchParams.set('search', search)
+  if (params.role) searchParams.set('role', params.role)
+  return searchParams
+}
+
+export async function listChamaMembers(
+  chamaId: string,
+  params: MemberListParams = {},
+): Promise<Member[]> {
+  const query = toMembersSearchParams(params).toString()
+  const suffix = query ? `?${query}` : ''
+  const response = await apiGet<{ members: MemberDto[] }>(
+    `/api/chama/${encodeURIComponent(chamaId)}/members${suffix}`,
+  )
+  return response.members.map(toMember)
+}
+
+export async function deactivateChamaMembership(
+  membershipId: string,
+): Promise<MembershipRecord> {
+  const response = await apiPost<{ membership: MembershipRecordDto }>(
+    `/api/chama/memberships/${encodeURIComponent(membershipId)}/deactivate`,
+    {},
+  )
+  return toMembershipRecord(response.membership)
 }
 
 export async function acceptInvitation(

@@ -11,3 +11,15 @@ export function chamaScopeQueryKey(chamaId: string) {
 export function chamaStatsQueryKey(chamaId: string) {
   return [...chamaScopeQueryKey(chamaId), 'stats'] as const
 }
+
+export function chamaMembersQueryKey(
+  chamaId: string,
+  params: { search?: string; role?: string } = {},
+) {
+  return [
+    ...chamaScopeQueryKey(chamaId),
+    'members',
+    params.search?.trim() ?? '',
+    params.role ?? '',
+  ] as const
+}
