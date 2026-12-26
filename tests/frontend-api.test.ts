@@ -1,6 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { ApiError, apiGet, apiPost } from '../src/lib/api'
+import {
+  createChama,
+  inviteChamaMember,
+  toChama,
+  toCreateChamaRequest,
+  toInvitation,
+} from '../src/lib/chama-api'
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -105,5 +112,131 @@ describe('frontend api client', () => {
       status: 0,
       message: 'Network error. Please check your connection and try again.',
     })
+  })
+})
+
+describe('frontend onboarding api adapters', () => {
+  const details = {
+    name: 'Umoja Savings',
+    description: 'Weekly contributions',
+    type: 'TABLE_BANKING' as const,
+    minContributionAmount: 1000,
+  }
+
+  it('maps validated chama details to the backend create payload', () => {
+    expect(toCreateChamaRequest(details)).toEqual({
+      name: 'Umoja Savings',
+      description: 'Weekly contributions',
+      type: 'TABLE_BANKING',
+      minContributionAmount: 1000,
+    })
+  })
+
+  it('posts chama creation and maps the response including dates and type', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      jsonResponse(
+        {
+          chama: {
+            id: 'c1',
+            name: 'Umoja Savings',
+            description: 'Weekly contributions',
+            type: 'TABLE_BANKING',
+            minContributionAmount: 1000,
+            createdAt: '2026-01-02T03:04:05.000Z',
+            updatedAt: '2026-01-02T03:04:05.000Z',
+          },
+        },
+        201,
+      ),
+    )
+
+    const chama = await createChama(details)
+
+    expect(chama).toEqual({
+      id: 'c1',
+      name: 'Umoja Savings',
+      description: 'Weekly contributions',
+      type: 'TABLE_BANKING',
+      minContributionAmount: 1000,
+      createdAt: new Date('2026-01-02T03:04:05.000Z'),
+      updatedAt: new Date('2026-01-02T03:04:05.000Z'),
+    })
+
+    const [path, init] = fetchSpy.mock.calls[0]
+    expect(path).toBe('/api/chama/create')
+    expect(init?.method).toBe('POST')
+    expect(JSON.parse(String(init?.body))).toEqual({
+      name: 'Umoja Savings',
+      description: 'Weekly contributions',
+      type: 'TABLE_BANKING',
+      minContributionAmount: 1000,
+    })
+  })
+
+  it('posts invitations with the backend contract and maps the invitation response', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      jsonResponse(
+        {
+          invitation: {
+            id: 'i1',
+            chamaId: 'c1',
+            email: 'member@example.com',
+            role: 'TREASURER',
+            status: 'PENDING',
+            expiresAt: '2026-02-01T00:00:00.000Z',
+            createdAt: '2026-01-01T00:00:00.000Z',
+          },
+        },
+        201,
+      ),
+    )
+
+    const invitation = await inviteChamaMember({
+      chamaId: 'c1',
+      email: 'member@example.com',
+      role: 'TREASURER',
+    })
+
+    expect(invitation).toEqual({
+      id: 'i1',
+      chamaId: 'c1',
+      email: 'member@example.com',
+      role: 'TREASURER',
+      status: 'PENDING',
+      expiresAt: new Date('2026-02-01T00:00:00.000Z'),
+      createdAt: new Date('2026-01-01T00:00:00.000Z'),
+    })
+
+    const [path, init] = fetchSpy.mock.calls[0]
+    expect(path).toBe('/api/profile/invite')
+    expect(JSON.parse(String(init?.body))).toEqual({
+      chamaId: 'c1',
+      email: 'member@example.com',
+      role: 'TREASURER',
+    })
+  })
+
+  it('rejects unexpected chama or role enum values from the server', () => {
+    expect(() =>
+      toChama({
+        id: 'c1',
+        name: 'Umoja',
+        description: 'Weekly',
+        type: 'SACCO',
+        minContributionAmount: 1000,
+      }),
+    ).toThrow('Unexpected chama type')
+
+    expect(() =>
+      toInvitation({
+        id: 'i1',
+        chamaId: 'c1',
+        email: 'member@example.com',
+        role: 'OWNER',
+        status: 'PENDING',
+        expiresAt: '2026-02-01T00:00:00.000Z',
+        createdAt: '2026-01-01T00:00:00.000Z',
+      }),
+    ).toThrow('Unexpected chama role')
   })
 })

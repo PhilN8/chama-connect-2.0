@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { CHAMA_ROLES, CHAMA_TYPES } from '#/lib/chama-types'
 import { kenyanPhoneSchema } from '#/lib/phone'
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '#/lib/password-policy'
 
@@ -48,6 +49,33 @@ export const signUpSchema = z
 
 export type SignUpValues = z.input<typeof signUpSchema>
 export type SignUpPayload = z.output<typeof signUpSchema>
+
+export const chamaDetailsSchema = z.object({
+  name: z.string().trim().min(1, 'Chama name is required'),
+  description: z.string().trim().min(1, 'Description is required'),
+  type: z.enum(CHAMA_TYPES),
+  minContributionAmount: z
+    .string()
+    .trim()
+    .min(1, 'Minimum contribution is required')
+    .regex(/^[1-9]\d*$/, 'Minimum contribution must be a positive whole number')
+    .transform(Number)
+    .refine(
+      (value) => Number.isInteger(value) && value > 0,
+      'Minimum contribution must be a positive whole number',
+    ),
+})
+
+export type ChamaDetailsInput = z.input<typeof chamaDetailsSchema>
+export type ChamaDetails = z.output<typeof chamaDetailsSchema>
+
+export const invitationDraftSchema = z.object({
+  email: emailSchema,
+  role: z.enum(CHAMA_ROLES),
+})
+
+export type InvitationDraftInput = z.input<typeof invitationDraftSchema>
+export type InvitationDraft = z.output<typeof invitationDraftSchema>
 
 /** Only allow internal application paths as post-sign-in destinations. */
 export function safeNextPath(

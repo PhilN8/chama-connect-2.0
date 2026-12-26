@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
-import { safeNextPath, signInSchema, signUpSchema } from '../src/lib/validation'
+import {
+  chamaDetailsSchema,
+  invitationDraftSchema,
+  safeNextPath,
+  signInSchema,
+  signUpSchema,
+} from '../src/lib/validation'
 
 const validSignUp = {
   fullName: '  Wanjiru Kamau  ',
@@ -125,5 +131,81 @@ describe('frontend auth validation', () => {
     }
 
     expect(safeNextPath('https://evil.example', '/sign-in')).toBe('/sign-in')
+  })
+})
+
+describe('frontend onboarding validation', () => {
+  const validDetails = {
+    name: '  Umoja Savings Group  ',
+    description: '  Weekly contributions for our street  ',
+    type: 'TABLE_BANKING',
+    minContributionAmount: '1000',
+  }
+
+  it('normalizes chama details and converts the minimum contribution to a number', () => {
+    expect(chamaDetailsSchema.parse(validDetails)).toEqual({
+      name: 'Umoja Savings Group',
+      description: 'Weekly contributions for our street',
+      type: 'TABLE_BANKING',
+      minContributionAmount: 1000,
+    })
+  })
+
+  it('accepts both supported chama types and rejects unsupported ones', () => {
+    expect(
+      chamaDetailsSchema.safeParse({
+        ...validDetails,
+        type: 'MERRY_GO_ROUND',
+      }).success,
+    ).toBe(true)
+    expect(
+      chamaDetailsSchema.safeParse({ ...validDetails, type: 'SACCO' }).success,
+    ).toBe(false)
+  })
+
+  it('rejects blank details and non-positive, decimal, or non-numeric minimum contributions', () => {
+    for (const minContributionAmount of [
+      '',
+      '0',
+      '-50',
+      '10.5',
+      'abc',
+      '1e3',
+    ]) {
+      expect(
+        chamaDetailsSchema.safeParse({
+          ...validDetails,
+          minContributionAmount,
+        }).success,
+      ).toBe(false)
+    }
+
+    expect(
+      chamaDetailsSchema.safeParse({ ...validDetails, name: '   ' }).success,
+    ).toBe(false)
+    expect(
+      chamaDetailsSchema.safeParse({ ...validDetails, description: '  ' })
+        .success,
+    ).toBe(false)
+  })
+
+  it('normalizes invitation drafts and rejects invalid emails or roles', () => {
+    expect(
+      invitationDraftSchema.parse({
+        email: '  Member@Example.com ',
+        role: 'TREASURER',
+      }),
+    ).toEqual({ email: 'member@example.com', role: 'TREASURER' })
+
+    expect(
+      invitationDraftSchema.safeParse({ email: 'not-an-email', role: 'MEMBER' })
+        .success,
+    ).toBe(false)
+    expect(
+      invitationDraftSchema.safeParse({
+        email: 'member@example.com',
+        role: 'OWNER',
+      }).success,
+    ).toBe(false)
   })
 })

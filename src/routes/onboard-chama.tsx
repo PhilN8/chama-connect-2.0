@@ -1,5 +1,6 @@
 import { createFileRoute, redirect } from '@tanstack/react-router'
 
+import { OnboardingWizard } from '#/components/onboarding/onboarding-wizard'
 import { SiteFooter } from '#/components/site/site-footer'
 import { SiteHeader } from '#/components/site/site-header'
 
@@ -13,7 +14,14 @@ export const Route = createFileRoute('/onboard-chama')({
     }
   },
   head: () => ({
-    meta: [{ title: 'Onboard a Chama | ChamaConnect' }],
+    meta: [
+      { title: 'Onboard a Chama | ChamaConnect' },
+      {
+        name: 'description',
+        content:
+          'Create your chama in three steps and optionally invite members by email and role.',
+      },
+    ],
   }),
   component: OnboardChamaPage,
 })
@@ -25,12 +33,9 @@ function OnboardChamaPage() {
       <main
         id="main-content"
         tabIndex={-1}
-        className="mx-auto w-full max-w-4xl flex-1 px-4 py-12 focus:outline-none sm:px-6 lg:px-8"
+        className="flex-1 py-8 focus:outline-none sm:py-12"
       >
-        <h1 className="text-3xl font-bold tracking-tight">Onboard a Chama</h1>
-        <p className="mt-2 text-emerald-900/70 dark:text-emerald-200/80">
-          The chama onboarding wizard will be available here soon.
-        </p>
+        <OnboardingWizard />
       </main>
       <SiteFooter />
     </div>
