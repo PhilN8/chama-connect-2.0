@@ -10,7 +10,11 @@ import { createChama, inviteChamaMember } from '#/lib/chama-api'
 import type { Chama } from '#/lib/chama-api'
 import { CHAMA_ROLE_LABELS } from '#/lib/chama-types'
 import { getErrorMessage } from '#/lib/errors'
-import { invitationsQueryKey, membershipsQueryKey } from '#/lib/query-keys'
+import {
+  activeChamaCookieQueryKey,
+  invitationsQueryKey,
+  membershipsQueryKey,
+} from '#/lib/query-keys'
 import type {
   ChamaDetails,
   ChamaDetailsInput,
@@ -118,6 +122,7 @@ export function OnboardingWizard() {
 
     setCreatedChama(chama)
     setActiveChamaIdCookie(chama.id)
+    queryClient.setQueryData(activeChamaCookieQueryKey, chama.id)
     await queryClient.invalidateQueries({
       queryKey: membershipsQueryKey,
     })

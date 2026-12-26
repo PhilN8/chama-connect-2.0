@@ -12,6 +12,9 @@ export type ChamaRole = (typeof CHAMA_ROLES)[number]
 export const INVITATION_STATUSES = ['PENDING', 'ACCEPTED', 'EXPIRED'] as const
 export type InvitationStatus = (typeof INVITATION_STATUSES)[number]
 
+export const MEMBERSHIP_STATUSES = ['ACTIVE', 'PENDING', 'DEACTIVATED'] as const
+export type MembershipStatus = (typeof MEMBERSHIP_STATUSES)[number]
+
 export const CHAMA_TYPE_LABELS: Record<ChamaType, string> = {
   TABLE_BANKING: 'Table Banking',
   MERRY_GO_ROUND: 'Merry-Go-Round',
@@ -50,4 +53,11 @@ export function parseInvitationStatus(value: string): InvitationStatus {
     return value as InvitationStatus
   }
   throw new Error(`Unexpected invitation status: ${value}`)
+}
+
+export function parseMembershipStatus(value: string): MembershipStatus {
+  if ((MEMBERSHIP_STATUSES as readonly string[]).includes(value)) {
+    return value as MembershipStatus
+  }
+  throw new Error(`Unexpected membership status: ${value}`)
 }

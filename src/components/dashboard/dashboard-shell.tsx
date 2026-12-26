@@ -12,6 +12,8 @@ import {
 } from 'lucide-react'
 import { toast } from 'sonner'
 
+import { ActiveChamaProvider } from '#/components/dashboard/active-chama-provider'
+import { ChamaSwitcher } from '#/components/dashboard/chama-switcher'
 import { authClient } from '#/lib/auth-client'
 import { getErrorMessage } from '#/lib/errors'
 import { displayNameFor, useSession } from '#/lib/session'
@@ -140,66 +142,71 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="min-h-screen bg-white dark:bg-zinc-950">
-      <a
-        href="#main-content"
-        className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-zinc-900 focus:shadow-lg dark:focus:bg-zinc-900 dark:focus:text-zinc-100"
-      >
-        Skip to main content
-      </a>
-      <div className="flex h-screen w-full overflow-hidden">
-        <aside className="hidden md:flex md:w-72 md:flex-col md:border-r md:border-zinc-200 md:bg-white/95 md:p-5 md:dark:border-zinc-800 md:dark:bg-zinc-950/95">
-          <SidebarContent
-            onLogout={() => void handleLogout()}
-            isLoggingOut={isLoggingOut}
-          />
-        </aside>
+    <ActiveChamaProvider>
+      <div className="min-h-screen bg-white dark:bg-zinc-950">
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-zinc-900 focus:shadow-lg dark:focus:bg-zinc-900 dark:focus:text-zinc-100"
+        >
+          Skip to main content
+        </a>
+        <div className="flex h-screen w-full overflow-hidden">
+          <aside className="hidden md:flex md:w-72 md:flex-col md:border-r md:border-zinc-200 md:bg-white/95 md:p-5 md:dark:border-zinc-800 md:dark:bg-zinc-950/95">
+            <SidebarContent
+              onLogout={() => void handleLogout()}
+              isLoggingOut={isLoggingOut}
+            />
+          </aside>
 
-        <div className="flex min-h-screen flex-1 flex-col overflow-hidden">
-          <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-zinc-200/70 bg-white/80 px-4 backdrop-blur-sm md:px-6 dark:border-zinc-800 dark:bg-zinc-950/70">
-            <Sheet open={sidebarOpen} onOpenChange={setSidebarOpen}>
-              <SheetTrigger
-                render={
-                  <button
-                    type="button"
-                    aria-label="Open menu"
-                    className="rounded-md p-2 text-zinc-700 hover:bg-zinc-100 md:hidden dark:text-zinc-300 dark:hover:bg-zinc-900"
-                  >
-                    <Menu className="size-5" />
-                  </button>
-                }
-              />
-              <SheetContent side="left" className="w-72 p-5">
-                <SheetTitle className="sr-only">Navigation Menu</SheetTitle>
-                <div className="flex h-full flex-col">
-                  <SidebarContent
-                    onItemClick={() => setSidebarOpen(false)}
-                    onLogout={() => void handleLogout()}
-                    isLoggingOut={isLoggingOut}
-                  />
+          <div className="flex min-h-screen flex-1 flex-col overflow-hidden">
+            <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-zinc-200/70 bg-white/80 px-4 backdrop-blur-sm md:px-6 dark:border-zinc-800 dark:bg-zinc-950/70">
+              <Sheet open={sidebarOpen} onOpenChange={setSidebarOpen}>
+                <SheetTrigger
+                  render={
+                    <button
+                      type="button"
+                      aria-label="Open menu"
+                      className="rounded-md p-2 text-zinc-700 hover:bg-zinc-100 md:hidden dark:text-zinc-300 dark:hover:bg-zinc-900"
+                    >
+                      <Menu className="size-5" />
+                    </button>
+                  }
+                />
+                <SheetContent side="left" className="w-72 p-5">
+                  <SheetTitle className="sr-only">Navigation Menu</SheetTitle>
+                  <div className="flex h-full flex-col">
+                    <SidebarContent
+                      onItemClick={() => setSidebarOpen(false)}
+                      onLogout={() => void handleLogout()}
+                      isLoggingOut={isLoggingOut}
+                    />
+                  </div>
+                </SheetContent>
+              </Sheet>
+
+              <div className="flex flex-1 items-center justify-between gap-3">
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-semibold">
+                    Hey, {firstName}
+                  </p>
+                  <p className="truncate text-xs text-zinc-600 dark:text-zinc-400">
+                    Welcome back to your dashboard
+                  </p>
                 </div>
-              </SheetContent>
-            </Sheet>
-
-            <div className="flex flex-1 items-center gap-4">
-              <div className="flex-1">
-                <p className="text-sm font-semibold">Hey, {firstName}</p>
-                <p className="text-xs text-zinc-600 dark:text-zinc-400">
-                  Welcome back to your dashboard
-                </p>
+                <ChamaSwitcher className="max-w-[55%] shrink-0 sm:max-w-xs" />
               </div>
-            </div>
-          </header>
+            </header>
 
-          <main
-            id="main-content"
-            tabIndex={-1}
-            className="flex-1 overflow-y-auto p-4 focus:outline-none md:p-6"
-          >
-            {children}
-          </main>
+            <main
+              id="main-content"
+              tabIndex={-1}
+              className="flex-1 overflow-y-auto p-4 focus:outline-none md:p-6"
+            >
+              {children}
+            </main>
+          </div>
         </div>
       </div>
-    </div>
+    </ActiveChamaProvider>
   )
 }

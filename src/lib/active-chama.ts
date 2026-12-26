@@ -24,3 +24,23 @@ export function setActiveChamaIdCookie(chamaId: string): void {
   if (typeof document === 'undefined') return
   document.cookie = `${ACTIVE_CHAMA_COOKIE}=${encodeURIComponent(chamaId)}; path=/; max-age=${ACTIVE_CHAMA_COOKIE_MAX_AGE}; samesite=lax`
 }
+
+export function readActiveChamaIdCookie(): string | null {
+  if (typeof document === 'undefined') return null
+  return parseActiveChamaId(document.cookie)
+}
+
+/** Resolve the preferred chama against active memberships, defaulting to the first. */
+export function resolveActiveMembership<T extends { chamaId: string }>(
+  memberships: readonly T[],
+  preferredChamaId: string | null,
+): T | null {
+  if (memberships.length === 0) return null
+  if (preferredChamaId) {
+    const preferred = memberships.find(
+      (membership) => membership.chamaId === preferredChamaId,
+    )
+    if (preferred) return preferred
+  }
+  return memberships[0]
+}
