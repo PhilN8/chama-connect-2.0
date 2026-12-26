@@ -243,14 +243,16 @@ export function InvitationsStep({
                   </select>
                 </label>
               </div>
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                size="icon"
                 onClick={() => removeInvitation(invitation.email)}
                 aria-label={`Remove ${invitation.email}`}
-                className="rounded-lg p-2 text-red-600 transition-colors hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/20"
+                className="shrink-0 text-red-600 hover:bg-red-50 hover:text-red-700 dark:text-red-400 dark:hover:bg-red-950/20"
               >
                 <X className="size-4" />
-              </button>
+              </Button>
             </li>
           ))}
         </ul>

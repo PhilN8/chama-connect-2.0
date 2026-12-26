@@ -20,13 +20,6 @@ export const CHAMA_TYPE_LABELS: Record<ChamaType, string> = {
   MERRY_GO_ROUND: 'Merry-Go-Round',
 }
 
-export const CHAMA_TYPE_DESCRIPTIONS: Record<ChamaType, string> = {
-  TABLE_BANKING:
-    'Great for recurring meetings, pooled contributions, and shared accountability.',
-  MERRY_GO_ROUND:
-    'Best for rotating savings distributions with a transparent digital record.',
-}
-
 export const CHAMA_ROLE_LABELS: Record<ChamaRole, string> = {
   ADMIN: 'Admin',
   TREASURER: 'Treasurer',

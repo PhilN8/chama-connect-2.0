@@ -5,16 +5,13 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { AlertTriangle, ArrowRight, Loader2, RotateCcw } from 'lucide-react'
 import { toast } from 'sonner'
 
-import { setActiveChamaIdCookie } from '#/lib/active-chama'
+import { setActiveChamaInClient } from '#/lib/active-chama'
 import { createChama, inviteChamaMember } from '#/lib/chama-api'
 import type { Chama } from '#/lib/chama-api'
+import { membershipsQueryOptions } from '#/lib/chama-queries'
 import { CHAMA_ROLE_LABELS } from '#/lib/chama-types'
 import { getErrorMessage } from '#/lib/errors'
-import {
-  activeChamaCookieQueryKey,
-  invitationsQueryKey,
-  membershipsQueryKey,
-} from '#/lib/query-keys'
+import { invitationsQueryKey, membershipsQueryKey } from '#/lib/query-keys'
 import type {
   ChamaDetails,
   ChamaDetailsInput,
@@ -89,7 +86,7 @@ export function OnboardingWizard() {
       toast.success('Chama created', {
         description: `${chama.name} is ready on your dashboard.`,
       })
-      await router.navigate({ to: '/dashboard' })
+      await handleContinueToDashboard()
       return
     }
 
@@ -121,11 +118,24 @@ export function OnboardingWizard() {
     }
 
     setCreatedChama(chama)
-    setActiveChamaIdCookie(chama.id)
-    queryClient.setQueryData(activeChamaCookieQueryKey, chama.id)
-    await queryClient.invalidateQueries({
-      queryKey: membershipsQueryKey,
+    let refreshedMemberships = true
+    try {
+      await queryClient.fetchQuery({
+        ...membershipsQueryOptions,
+        staleTime: 0,
+      })
+    } catch {
+      refreshedMemberships = false
+    }
+    setActiveChamaInClient(queryClient, chama.id, {
+      validate: refreshedMemberships,
+      invalidate: true,
     })
+    if (!refreshedMemberships) {
+      void queryClient.invalidateQueries({
+        queryKey: membershipsQueryKey,
+      })
+    }
 
     await sendInvitations(chama, invitations, 'initial')
   }

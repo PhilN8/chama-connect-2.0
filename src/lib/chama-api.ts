@@ -66,11 +66,7 @@ export interface InviteMemberInput {
   role: ChamaRole
 }
 
-export interface InviteMemberRequest {
-  chamaId: string
-  email: string
-  role: ChamaRole
-}
+export type InviteMemberRequest = InviteMemberInput
 
 export interface MembershipRecordDto {
   id: string
@@ -102,17 +98,13 @@ export interface Membership extends MembershipRecord {
   chama: Chama
 }
 
-export interface ChamaStatsDto {
-  activeMemberCount: number
-  totalVerifiedContributions: number
-  growthRate: number | null
-}
-
 export interface ChamaStats {
   activeMemberCount: number
   totalVerifiedContributions: number
   growthRate: number | null
 }
+
+export type ChamaStatsDto = ChamaStats
 
 export interface PendingInvitationDto {
   id: string

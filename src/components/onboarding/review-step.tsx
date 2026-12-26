@@ -2,6 +2,7 @@ import { motion } from 'framer-motion'
 import { AlertCircle, Building2, Coins, Loader2, Users } from 'lucide-react'
 
 import { CHAMA_ROLE_LABELS, CHAMA_TYPE_LABELS } from '#/lib/chama-types'
+import { formatKesAmount } from '#/lib/format'
 import type { ChamaDetails, InvitationDraft } from '#/lib/validation'
 import { Button } from '@/components/ui/button'
 
@@ -83,7 +84,7 @@ export function ReviewStep({
               </p>
             </div>
             <p className="mt-1 font-semibold">
-              KES {details.minContributionAmount.toLocaleString('en-KE')}
+              {formatKesAmount(details.minContributionAmount)}
             </p>
           </div>
         </div>

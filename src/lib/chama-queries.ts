@@ -43,23 +43,9 @@ export function chamaStatsQueryOptions(chamaId: string) {
   })
 }
 
-export function useMembershipsQuery() {
-  return useQuery(membershipsQueryOptions)
-}
-
-export function useActiveChamaCookieQuery() {
-  return useQuery(activeChamaCookieQueryOptions)
-}
-
 export function useChamaStatsQuery(chamaId: string | null) {
   return useQuery({
-    queryKey: chamaId
-      ? chamaStatsQueryKey(chamaId)
-      : (['chama-scope', 'none', 'stats'] as const),
-    queryFn: () => {
-      if (!chamaId) throw new Error('No active chama')
-      return getChamaStats(chamaId)
-    },
+    ...chamaStatsQueryOptions(chamaId ?? ''),
     enabled: Boolean(chamaId),
   })
 }
@@ -73,14 +59,12 @@ export function useAcceptInvitationMutation() {
 
   return useMutation({
     mutationFn: (invitationId: string) => acceptInvitation(invitationId),
-    onSuccess: async (result) => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: invitationsQueryKey }),
-        queryClient.invalidateQueries({ queryKey: membershipsQueryKey }),
-        queryClient.invalidateQueries({
-          queryKey: chamaScopeQueryKey(result.membership.chamaId),
-        }),
-      ])
+    onSuccess: (result) => {
+      void queryClient.invalidateQueries({ queryKey: invitationsQueryKey })
+      void queryClient.invalidateQueries({ queryKey: membershipsQueryKey })
+      void queryClient.invalidateQueries({
+        queryKey: chamaScopeQueryKey(result.membership.chamaId),
+      })
     },
   })
 }

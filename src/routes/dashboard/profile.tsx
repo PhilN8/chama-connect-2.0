@@ -137,15 +137,6 @@ function ProfileTabs({ profile }: { profile: Profile }) {
                     <dd className="mt-0.5 font-medium break-all">
                       {profile.email}
                     </dd>
-                    <dd
-                      className={
-                        profile.emailVerified
-                          ? 'mt-0.5 text-xs font-medium text-emerald-600 dark:text-emerald-400'
-                          : 'mt-0.5 text-xs font-medium text-amber-600 dark:text-amber-400'
-                      }
-                    >
-                      {profile.emailVerified ? 'Verified' : 'Unverified'}
-                    </dd>
                   </div>
                 </div>
 

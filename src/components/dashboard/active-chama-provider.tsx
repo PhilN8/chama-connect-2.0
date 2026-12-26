@@ -4,16 +4,14 @@ import {
   useContext,
   useEffect,
   useMemo,
-  useState,
 } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 
 import {
   resolveActiveMembership,
-  setActiveChamaIdCookie,
+  setActiveChamaInClient,
 } from '#/lib/active-chama'
 import type { Chama, Membership } from '#/lib/chama-api'
-import { activeChamaCookieQueryKey, chamaScopeQueryKey } from '#/lib/query-keys'
 import {
   activeChamaCookieQueryOptions,
   membershipsQueryOptions,
@@ -28,7 +26,8 @@ interface ActiveChamaContextValue {
   isError: boolean
   error: Error | null
   refetch: () => void
-  setActiveChamaId: (chamaId: string) => void
+  /** Persist a validated chama as active; returns false when not a membership. */
+  setActiveChamaId: (chamaId: string) => boolean
 }
 
 const ActiveChamaContext = createContext<ActiveChamaContextValue | null>(null)
@@ -41,34 +40,21 @@ export function ActiveChamaProvider({
   const queryClient = useQueryClient()
   const membershipsQuery = useQuery(membershipsQueryOptions)
   const cookieQuery = useQuery(activeChamaCookieQueryOptions)
-  const [selectedChamaId, setSelectedChamaId] = useState<string | null>(null)
 
   const memberships = membershipsQuery.data ?? []
-  const preferredChamaId = selectedChamaId ?? cookieQuery.data ?? null
   const activeMembership = resolveActiveMembership(
     memberships,
-    preferredChamaId,
+    cookieQuery.data ?? null,
   )
   const activeChama = activeMembership?.chama ?? null
   const activeChamaId = activeMembership?.chamaId ?? null
 
   const setActiveChamaId = useCallback(
-    (chamaId: string) => {
-      const previousId = queryClient.getQueryData<string | null>(
-        activeChamaCookieQueryKey,
-      )
-      setSelectedChamaId(chamaId)
-      setActiveChamaIdCookie(chamaId)
-      queryClient.setQueryData(activeChamaCookieQueryKey, chamaId)
-      void queryClient.invalidateQueries({
-        queryKey: chamaScopeQueryKey(chamaId),
-      })
-      if (previousId && previousId !== chamaId) {
-        void queryClient.invalidateQueries({
-          queryKey: chamaScopeQueryKey(previousId),
-        })
-      }
-    },
+    (chamaId: string) =>
+      setActiveChamaInClient(queryClient, chamaId, {
+        validate: true,
+        invalidate: true,
+      }),
     [queryClient],
   )
 
@@ -79,8 +65,10 @@ export function ActiveChamaProvider({
     if (!membershipsReady || !cookieReady) return
     if (!activeChamaId) return
     if (cookieQuery.data === activeChamaId) return
-    setActiveChamaIdCookie(activeChamaId)
-    queryClient.setQueryData(activeChamaCookieQueryKey, activeChamaId)
+    setActiveChamaInClient(queryClient, activeChamaId, {
+      validate: false,
+      invalidate: false,
+    })
   }, [
     activeChamaId,
     cookieQuery.data,

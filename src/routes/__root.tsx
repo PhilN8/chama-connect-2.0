@@ -5,6 +5,7 @@ import {
 } from '@tanstack/react-router'
 import { TanStackRouterDevtoolsPanel } from '@tanstack/react-router-devtools'
 import { TanStackDevtools } from '@tanstack/react-devtools'
+import { MotionConfig } from 'framer-motion'
 import { Toaster } from 'sonner'
 
 import { sessionQueryOptions } from '#/lib/session'
@@ -67,7 +68,7 @@ function RootDocument({ children }: { children: ReactNode }) {
         <HeadContent />
       </head>
       <body className="flex min-h-full flex-col">
-        {children}
+        <MotionConfig reducedMotion="user">{children}</MotionConfig>
         <Toaster richColors position="top-right" closeButton />
         <TanStackDevtools
           config={{

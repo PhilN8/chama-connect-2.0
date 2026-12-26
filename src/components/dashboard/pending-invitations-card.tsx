@@ -4,11 +4,10 @@ import { Check, Clock, Loader2, Mail } from 'lucide-react'
 import { toast } from 'sonner'
 
 import { ApiError } from '#/lib/api'
-import { useActiveChama } from '#/components/dashboard/active-chama-provider'
-import type { PendingInvitation } from '#/lib/chama-api'
+import { setActiveChamaInClient } from '#/lib/active-chama'
+import type { AcceptInvitationResult, PendingInvitation } from '#/lib/chama-api'
 import { CHAMA_ROLE_LABELS } from '#/lib/chama-types'
 import {
-  membershipsQueryOptions,
   useAcceptInvitationMutation,
   usePendingInvitationsQuery,
 } from '#/lib/chama-queries'
@@ -17,6 +16,8 @@ import { formatDateTime } from '#/lib/format'
 import { invitationsQueryKey } from '#/lib/query-keys'
 import { Button } from '@/components/ui/button'
 
+const RESOLVED_INVITATION_STATUSES = new Set([404, 409, 410])
+
 interface AcceptanceError {
   invitationId: string
   message: string
@@ -24,7 +25,6 @@ interface AcceptanceError {
 
 export function PendingInvitationsCard() {
   const queryClient = useQueryClient()
-  const { setActiveChamaId } = useActiveChama()
   const { data: invitations, isPending, isError } = usePendingInvitationsQuery()
   const acceptMutation = useAcceptInvitationMutation()
   const [acceptingId, setAcceptingId] = useState<string | null>(null)
@@ -38,25 +38,30 @@ export function PendingInvitationsCard() {
     setAcceptingId(invitation.id)
     setAcceptError(null)
     try {
-      const result = await acceptMutation.mutateAsync(invitation.id)
-      await queryClient.fetchQuery({
-        ...membershipsQueryOptions,
-        staleTime: 0,
+      let result: AcceptInvitationResult
+      try {
+        result = await acceptMutation.mutateAsync(invitation.id)
+      } catch (error) {
+        const message = getErrorMessage(error, 'Could not accept invitation')
+        setAcceptError({ invitationId: invitation.id, message })
+        toast.error(message)
+        if (
+          error instanceof ApiError &&
+          RESOLVED_INVITATION_STATUSES.has(error.status)
+        ) {
+          await queryClient.invalidateQueries({ queryKey: invitationsQueryKey })
+        }
+        return
+      }
+
+      setActiveChamaInClient(queryClient, result.membership.chamaId, {
+        validate: false,
+        invalidate: true,
       })
-      setActiveChamaId(result.membership.chamaId)
+
       toast.success(`Joined ${invitation.chama.name}`, {
         description: `You are now a ${CHAMA_ROLE_LABELS[result.membership.role]} of this chama.`,
       })
-    } catch (error) {
-      const message = getErrorMessage(error, 'Could not accept invitation')
-      setAcceptError({ invitationId: invitation.id, message })
-      toast.error(message)
-      if (
-        error instanceof ApiError &&
-        (error.status === 404 || error.status === 409 || error.status === 410)
-      ) {
-        await queryClient.invalidateQueries({ queryKey: invitationsQueryKey })
-      }
     } finally {
       setAcceptingId(null)
     }

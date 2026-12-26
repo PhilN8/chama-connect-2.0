@@ -61,7 +61,7 @@ export const chamaDetailsSchema = z.object({
     .regex(/^[1-9]\d*$/, 'Minimum contribution must be a positive whole number')
     .transform(Number)
     .refine(
-      (value) => Number.isInteger(value) && value > 0,
+      (value) => Number.isSafeInteger(value) && value > 0,
       'Minimum contribution must be a positive whole number',
     ),
 })
