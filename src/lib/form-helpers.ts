@@ -33,12 +33,14 @@ export function firstVisibleError(
 /** After a failed submit, move focus to the first invalid field. */
 export function focusFirstInvalidField(
   fields: Partial<Record<string, { errors: ReadonlyArray<unknown> }>>,
+  fieldIds?: Partial<Record<string, string>>,
 ): void {
   const firstName = Object.keys(fields).find(
     (name) => (fields[name]?.errors.length ?? 0) > 0,
   )
   if (!firstName) return
+  const elementId = fieldIds?.[firstName] ?? firstName
   requestAnimationFrame(() => {
-    document.getElementById(firstName)?.focus()
+    document.getElementById(elementId)?.focus()
   })
 }

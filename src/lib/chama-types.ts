@@ -97,3 +97,44 @@ export function parseMembershipStatus(value: string): MembershipStatus {
   }
   throw new Error(`Unexpected membership status: ${value}`)
 }
+
+export interface ChamaRoleCapabilities {
+  inviteMembers: boolean
+  deactivateMembers: boolean
+  recordContributions: boolean
+  verifyContributions: boolean
+  viewAllContributions: boolean
+}
+
+/** Frontend mirror of the backend role matrix; the server remains authoritative. */
+export const CHAMA_ROLE_CAPABILITIES: Record<ChamaRole, ChamaRoleCapabilities> =
+  {
+    ADMIN: {
+      inviteMembers: true,
+      deactivateMembers: true,
+      recordContributions: true,
+      verifyContributions: true,
+      viewAllContributions: true,
+    },
+    TREASURER: {
+      inviteMembers: false,
+      deactivateMembers: false,
+      recordContributions: true,
+      verifyContributions: true,
+      viewAllContributions: true,
+    },
+    SECRETARY: {
+      inviteMembers: false,
+      deactivateMembers: false,
+      recordContributions: false,
+      verifyContributions: false,
+      viewAllContributions: true,
+    },
+    MEMBER: {
+      inviteMembers: false,
+      deactivateMembers: false,
+      recordContributions: true,
+      verifyContributions: false,
+      viewAllContributions: false,
+    },
+  }

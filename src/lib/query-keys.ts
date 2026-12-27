@@ -1,3 +1,9 @@
+import {
+  toContributionsSearchParams,
+  toMembersSearchParams,
+} from '#/lib/chama-api'
+import type { ContributionListParams, MemberListParams } from '#/lib/chama-api'
+
 export const membershipsQueryKey = ['chama', 'memberships'] as const
 export const invitationsQueryKey = ['profile', 'invitations'] as const
 export const profileQueryKey = ['profile', 'me'] as const
@@ -14,35 +20,22 @@ export function chamaStatsQueryKey(chamaId: string) {
 
 export function chamaMembersQueryKey(
   chamaId: string,
-  params: { search?: string; role?: string } = {},
+  params: MemberListParams = {},
 ) {
   return [
     ...chamaScopeQueryKey(chamaId),
     'members',
-    params.search?.trim() ?? '',
-    params.role ?? '',
+    toMembersSearchParams(params).toString(),
   ] as const
 }
 
 export function chamaContributionsQueryKey(
   chamaId: string,
-  params: {
-    memberId?: string
-    status?: string
-    minAmount?: number
-    maxAmount?: number
-    from?: Date
-    to?: Date
-  } = {},
+  params: ContributionListParams = {},
 ) {
   return [
     ...chamaScopeQueryKey(chamaId),
     'contributions',
-    params.memberId ?? '',
-    params.status ?? '',
-    params.minAmount === undefined ? '' : String(params.minAmount),
-    params.maxAmount === undefined ? '' : String(params.maxAmount),
-    params.from?.toISOString() ?? '',
-    params.to?.toISOString() ?? '',
+    toContributionsSearchParams(chamaId, params).toString(),
   ] as const
 }

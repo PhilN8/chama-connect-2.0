@@ -6,6 +6,8 @@ import { toast } from 'sonner'
 import { useActiveChama } from '#/components/dashboard/active-chama-provider'
 import { ContributionsTable } from '#/components/contributions/contributions-table'
 import { RecordContributionDialog } from '#/components/contributions/record-contribution-dialog'
+import { selectFieldClass } from '#/components/forms/select-field-class'
+import { toContributionsSearchParams } from '#/lib/chama-api'
 import type {
   Contribution,
   ContributionDecision,
@@ -18,6 +20,7 @@ import {
   useVerifyContributionMutation,
 } from '#/lib/chama-queries'
 import {
+  CHAMA_ROLE_CAPABILITIES,
   CONTRIBUTION_STATUSES,
   CONTRIBUTION_STATUS_LABELS,
 } from '#/lib/chama-types'
@@ -42,8 +45,8 @@ export const Route = createFileRoute('/dashboard/contributions')({
   component: ContributionsPage,
 })
 
-const filterFieldClass =
-  'h-auto rounded-lg border border-emerald-200 bg-emerald-50/60 px-3 py-2 text-sm text-emerald-950 transition-colors focus-visible:border-emerald-500 focus-visible:ring-2 focus-visible:ring-emerald-500/30 focus-visible:outline-none dark:border-emerald-800/50 dark:bg-emerald-900/20 dark:text-emerald-100'
+const filterInputClass =
+  'h-auto rounded-lg border-emerald-200 bg-emerald-50/60 py-2 dark:border-emerald-800/50 dark:bg-emerald-900/20'
 
 function parseAmountFilter(value: string): number | undefined {
   const trimmed = value.trim()
@@ -80,7 +83,8 @@ function ContributionsPage() {
   const [maxAmountInput, setMaxAmountInput] = useState('')
   const [fromDate, setFromDate] = useState('')
   const [toDate, setToDate] = useState('')
-  const [pendingDecision, setPendingDecision] = useState<{
+  const [amountTouched, setAmountTouched] = useState({ min: false, max: false })
+  const [inFlightDecision, setInFlightDecision] = useState<{
     contributionId: string
     action: ContributionDecision
   } | null>(null)
@@ -94,29 +98,47 @@ function ContributionsPage() {
     return map
   }, [membersQuery.data])
 
+  const role = activeMembership?.role
+  const capabilities = role ? CHAMA_ROLE_CAPABILITIES[role] : null
+  const canVerifyOrReject = capabilities?.verifyContributions ?? false
+  const canRecord = capabilities?.recordContributions ?? false
+  const canViewAllContributions = capabilities?.viewAllContributions ?? false
+  // The backend restricts MEMBER to their own contributions; keep the filter in sync.
+  const effectiveMemberId = canViewAllContributions
+    ? memberId
+    : (user?.id ?? '')
+  const memberFilterOptions = useMemo(() => {
+    const members = membersQuery.data ?? []
+    return canViewAllContributions
+      ? members
+      : members.filter((member) => member.userId === user?.id)
+  }, [canViewAllContributions, membersQuery.data, user?.id])
+
   const params = useMemo<ContributionListParams>(
     () => ({
-      memberId: memberId || undefined,
+      memberId: effectiveMemberId || undefined,
       status: statusFilter || undefined,
       minAmount: parseAmountFilter(minAmountInput),
       maxAmount: parseAmountFilter(maxAmountInput),
       from: startOfDay(fromDate),
       to: endOfDay(toDate),
     }),
-    [fromDate, maxAmountInput, memberId, minAmountInput, statusFilter, toDate],
+    [
+      effectiveMemberId,
+      fromDate,
+      maxAmountInput,
+      minAmountInput,
+      statusFilter,
+      toDate,
+    ],
   )
 
   const contributionsQuery = useChamaContributionsQuery(activeChamaId, params)
   const verifyMutation = useVerifyContributionMutation(activeChamaId)
 
-  const role = activeMembership?.role
-  const canDecide = role === 'ADMIN' || role === 'TREASURER'
-  const canRecord =
-    role === 'ADMIN' || role === 'TREASURER' || role === 'MEMBER'
-
   const handleDecision = useCallback(
     async (contribution: Contribution, action: ContributionDecision) => {
-      setPendingDecision({ contributionId: contribution.id, action })
+      setInFlightDecision({ contributionId: contribution.id, action })
       try {
         await verifyMutation.mutateAsync({
           contributionId: contribution.id,
@@ -144,32 +166,29 @@ function ContributionsPage() {
           ),
         )
       } finally {
-        setPendingDecision(null)
+        setInFlightDecision(null)
       }
     },
     [membersById, verifyMutation],
   )
 
-  const hasInvalidAmount =
-    isInvalidAmountFilter(minAmountInput) ||
-    isInvalidAmountFilter(maxAmountInput)
+  const showMinAmountError =
+    amountTouched.min && isInvalidAmountFilter(minAmountInput)
+  const showMaxAmountError =
+    amountTouched.max && isInvalidAmountFilter(maxAmountInput)
+  const showAmountFilterError = showMinAmountError || showMaxAmountError
   const hasFilters = Boolean(
-    memberId ||
+    effectiveMemberId ||
     statusFilter ||
     minAmountInput.trim() ||
     maxAmountInput.trim() ||
     fromDate ||
     toDate,
   )
-  const tableKey = JSON.stringify({
-    chamaId: activeChamaId,
-    memberId: params.memberId ?? '',
-    status: params.status ?? '',
-    minAmount: params.minAmount ?? null,
-    maxAmount: params.maxAmount ?? null,
-    from: params.from?.toISOString() ?? '',
-    to: params.to?.toISOString() ?? '',
-  })
+  const tableFilterKey = toContributionsSearchParams(
+    activeChamaId ?? '',
+    params,
+  ).toString()
 
   return (
     <div className="w-full px-2 py-8 sm:px-4 sm:py-12">
@@ -238,105 +257,146 @@ function ContributionsPage() {
       {!isLoading && !isError && activeChama && (
         <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm sm:p-6 dark:border-zinc-800 dark:bg-zinc-900">
           <div className="mb-5 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-            <div className="grid flex-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="contributions-member-filter">Member</Label>
-                <select
-                  id="contributions-member-filter"
-                  value={memberId}
-                  onChange={(event) => setMemberId(event.target.value)}
-                  className={filterFieldClass}
-                >
-                  <option value="">All Members</option>
-                  {(membersQuery.data ?? []).map((member) => (
-                    <option key={member.userId} value={member.userId}>
-                      {member.name}
+            <search className="flex-1">
+              <fieldset className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                <legend className="sr-only">Filter contributions</legend>
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="contributions-member-filter">Member</Label>
+                  <select
+                    id="contributions-member-filter"
+                    name="memberId"
+                    value={effectiveMemberId}
+                    onChange={(event) => setMemberId(event.target.value)}
+                    className={selectFieldClass}
+                  >
+                    <option value="">
+                      {canViewAllContributions
+                        ? 'All Members'
+                        : 'My Contributions'}
                     </option>
-                  ))}
-                </select>
-              </div>
+                    {memberFilterOptions.map((member) => (
+                      <option key={member.userId} value={member.userId}>
+                        {member.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
 
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="contributions-status-filter">Status</Label>
-                <select
-                  id="contributions-status-filter"
-                  value={statusFilter}
-                  onChange={(event) =>
-                    setStatusFilter(
-                      event.target.value as ContributionStatus | '',
-                    )
-                  }
-                  className={filterFieldClass}
-                >
-                  <option value="">All Statuses</option>
-                  {CONTRIBUTION_STATUSES.map((status) => (
-                    <option key={status} value={status}>
-                      {CONTRIBUTION_STATUS_LABELS[status]}
-                    </option>
-                  ))}
-                </select>
-              </div>
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="contributions-status-filter">Status</Label>
+                  <select
+                    id="contributions-status-filter"
+                    name="status"
+                    value={statusFilter}
+                    onChange={(event) =>
+                      setStatusFilter(
+                        event.target.value as ContributionStatus | '',
+                      )
+                    }
+                    className={selectFieldClass}
+                  >
+                    <option value="">All Statuses</option>
+                    {CONTRIBUTION_STATUSES.map((status) => (
+                      <option key={status} value={status}>
+                        {CONTRIBUTION_STATUS_LABELS[status]}
+                      </option>
+                    ))}
+                  </select>
+                </div>
 
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="contributions-min-amount">
-                  Min Amount (KES)
-                </Label>
-                <Input
-                  id="contributions-min-amount"
-                  type="number"
-                  min={0}
-                  step={1}
-                  inputMode="numeric"
-                  value={minAmountInput}
-                  onChange={(event) => setMinAmountInput(event.target.value)}
-                  placeholder="0"
-                  aria-invalid={isInvalidAmountFilter(minAmountInput)}
-                  className="h-auto rounded-lg border-emerald-200 bg-emerald-50/60 py-2 dark:border-emerald-800/50 dark:bg-emerald-900/20"
-                />
-              </div>
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="contributions-min-amount">
+                    Min Amount (KES)
+                  </Label>
+                  <Input
+                    id="contributions-min-amount"
+                    name="minAmount"
+                    type="number"
+                    min={0}
+                    step={1}
+                    inputMode="numeric"
+                    value={minAmountInput}
+                    onChange={(event) => {
+                      setMinAmountInput(event.target.value)
+                      setAmountTouched((touched) => ({
+                        ...touched,
+                        min: false,
+                      }))
+                    }}
+                    onBlur={() =>
+                      setAmountTouched((touched) => ({ ...touched, min: true }))
+                    }
+                    placeholder="0"
+                    aria-invalid={showMinAmountError}
+                    aria-describedby={
+                      showMinAmountError
+                        ? 'contributions-amount-filter-error'
+                        : undefined
+                    }
+                    className={filterInputClass}
+                  />
+                </div>
 
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="contributions-max-amount">
-                  Max Amount (KES)
-                </Label>
-                <Input
-                  id="contributions-max-amount"
-                  type="number"
-                  min={0}
-                  step={1}
-                  inputMode="numeric"
-                  value={maxAmountInput}
-                  onChange={(event) => setMaxAmountInput(event.target.value)}
-                  placeholder="Any"
-                  aria-invalid={isInvalidAmountFilter(maxAmountInput)}
-                  className="h-auto rounded-lg border-emerald-200 bg-emerald-50/60 py-2 dark:border-emerald-800/50 dark:bg-emerald-900/20"
-                />
-              </div>
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="contributions-max-amount">
+                    Max Amount (KES)
+                  </Label>
+                  <Input
+                    id="contributions-max-amount"
+                    name="maxAmount"
+                    type="number"
+                    min={0}
+                    step={1}
+                    inputMode="numeric"
+                    value={maxAmountInput}
+                    onChange={(event) => {
+                      setMaxAmountInput(event.target.value)
+                      setAmountTouched((touched) => ({
+                        ...touched,
+                        max: false,
+                      }))
+                    }}
+                    onBlur={() =>
+                      setAmountTouched((touched) => ({ ...touched, max: true }))
+                    }
+                    placeholder="Any"
+                    aria-invalid={showMaxAmountError}
+                    aria-describedby={
+                      showMaxAmountError
+                        ? 'contributions-amount-filter-error'
+                        : undefined
+                    }
+                    className={filterInputClass}
+                  />
+                </div>
 
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="contributions-from-date">From Date</Label>
-                <Input
-                  id="contributions-from-date"
-                  type="date"
-                  value={fromDate}
-                  onChange={(event) => setFromDate(event.target.value)}
-                  max={toDate || undefined}
-                  className="h-auto rounded-lg border-emerald-200 bg-emerald-50/60 py-2 dark:border-emerald-800/50 dark:bg-emerald-900/20"
-                />
-              </div>
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="contributions-from-date">From Date</Label>
+                  <Input
+                    id="contributions-from-date"
+                    name="fromDate"
+                    type="date"
+                    value={fromDate}
+                    onChange={(event) => setFromDate(event.target.value)}
+                    max={toDate || undefined}
+                    className={filterInputClass}
+                  />
+                </div>
 
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="contributions-to-date">To Date</Label>
-                <Input
-                  id="contributions-to-date"
-                  type="date"
-                  value={toDate}
-                  onChange={(event) => setToDate(event.target.value)}
-                  min={fromDate || undefined}
-                  className="h-auto rounded-lg border-emerald-200 bg-emerald-50/60 py-2 dark:border-emerald-800/50 dark:bg-emerald-900/20"
-                />
-              </div>
-            </div>
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="contributions-to-date">To Date</Label>
+                  <Input
+                    id="contributions-to-date"
+                    name="toDate"
+                    type="date"
+                    value={toDate}
+                    onChange={(event) => setToDate(event.target.value)}
+                    min={fromDate || undefined}
+                    className={filterInputClass}
+                  />
+                </div>
+              </fieldset>
+            </search>
 
             {canRecord && (
               <RecordContributionDialog
@@ -347,13 +407,44 @@ function ContributionsPage() {
             )}
           </div>
 
-          {hasInvalidAmount && (
+          {!canViewAllContributions && (
+            <p className="mb-4 text-xs text-emerald-900/70 dark:text-emerald-200/70">
+              As a Member, you only see your own contributions.
+            </p>
+          )}
+
+          {showAmountFilterError && (
             <p
-              role="alert"
+              id="contributions-amount-filter-error"
               className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800 dark:border-amber-900/40 dark:bg-amber-950/20 dark:text-amber-200"
             >
               Amount filters must be whole numbers in KES.
             </p>
+          )}
+
+          {membersQuery.isError && (
+            <div
+              role="alert"
+              className="mb-4 flex flex-col items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700 sm:flex-row sm:items-center sm:justify-between dark:border-red-900/40 dark:bg-red-950/20 dark:text-red-300"
+            >
+              <div className="flex items-start gap-2">
+                <AlertCircle className="mt-0.5 size-4 shrink-0" />
+                <span>
+                  {getErrorMessage(
+                    membersQuery.error,
+                    'Could not load member names',
+                  )}
+                </span>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => void membersQuery.refetch()}
+                className="h-auto rounded-lg px-4 py-2"
+              >
+                Retry
+              </Button>
+            </div>
           )}
 
           <div className="mb-3 flex items-center justify-between text-xs text-zinc-500 dark:text-zinc-400">
@@ -405,13 +496,13 @@ function ContributionsPage() {
 
           {contributionsQuery.data && !contributionsQuery.isError && (
             <ContributionsTable
-              key={tableKey}
+              key={tableFilterKey}
               contributions={contributionsQuery.data}
               membersById={membersById}
               membersPending={membersQuery.isPending}
-              canDecide={canDecide}
+              canVerifyOrReject={canVerifyOrReject}
               currentUserId={user?.id}
-              pendingDecision={pendingDecision}
+              inFlightDecision={inFlightDecision}
               onDecide={handleDecision}
             />
           )}

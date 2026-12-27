@@ -26,7 +26,7 @@ export function DeactivateMemberDialog({
 }) {
   const deactivateMutation = useDeactivateMembershipMutation(chamaId)
   const [apiError, setApiError] = useState('')
-  const isPending = deactivateMutation.isPending
+  const isDeactivating = deactivateMutation.isPending
 
   const handleConfirm = async () => {
     setApiError('')
@@ -47,7 +47,7 @@ export function DeactivateMemberDialog({
     <Dialog
       open
       onOpenChange={(nextOpen) => {
-        if (!nextOpen && !isPending) onClose()
+        if (!nextOpen && !isDeactivating) onClose()
       }}
     >
       <DialogContent className="sm:max-w-md">
@@ -73,8 +73,9 @@ export function DeactivateMemberDialog({
           <Button
             type="button"
             variant="outline"
+            autoFocus
             onClick={onClose}
-            disabled={isPending}
+            disabled={isDeactivating}
             className="h-auto rounded-lg px-4 py-2"
           >
             Cancel
@@ -83,16 +84,16 @@ export function DeactivateMemberDialog({
             type="button"
             variant="destructive"
             onClick={() => void handleConfirm()}
-            disabled={isPending}
-            aria-busy={isPending}
+            disabled={isDeactivating}
+            aria-busy={isDeactivating}
             className="h-auto rounded-lg px-4 py-2 font-semibold"
           >
-            {isPending ? (
+            {isDeactivating ? (
               <Loader2 className="size-4 animate-spin" />
             ) : (
               <UserMinus className="size-4" />
             )}
-            {isPending ? 'Deactivating...' : 'Deactivate Member'}
+            {isDeactivating ? 'Deactivating...' : 'Deactivate Member'}
           </Button>
         </DialogFooter>
       </DialogContent>

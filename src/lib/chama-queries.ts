@@ -1,5 +1,4 @@
 import {
-  keepPreviousData,
   queryOptions,
   useMutation,
   useQuery,
@@ -89,13 +88,9 @@ export function chamaMembersQueryOptions(
   chamaId: string,
   params: MemberListParams = {},
 ) {
-  const normalizedParams: MemberListParams = {
-    search: params.search?.trim() || undefined,
-    role: params.role,
-  }
   return queryOptions({
-    queryKey: chamaMembersQueryKey(chamaId, normalizedParams),
-    queryFn: () => listChamaMembers(chamaId, normalizedParams),
+    queryKey: chamaMembersQueryKey(chamaId, params),
+    queryFn: () => listChamaMembers(chamaId, params),
   })
 }
 
@@ -106,7 +101,9 @@ export function useChamaMembersQuery(
   return useQuery({
     ...chamaMembersQueryOptions(chamaId ?? '', params),
     enabled: Boolean(chamaId),
-    placeholderData: keepPreviousData,
+    // Keep previous results while changing filters, never across active chamas.
+    placeholderData: (previousData, previousQuery) =>
+      previousQuery?.queryKey[1] === chamaId ? previousData : undefined,
   })
 }
 
@@ -158,7 +155,9 @@ export function useChamaContributionsQuery(
   return useQuery({
     ...chamaContributionsQueryOptions(chamaId ?? '', params),
     enabled: Boolean(chamaId),
-    placeholderData: keepPreviousData,
+    // Keep previous results while changing filters, never across active chamas.
+    placeholderData: (previousData, previousQuery) =>
+      previousQuery?.queryKey[1] === chamaId ? previousData : undefined,
   })
 }
 

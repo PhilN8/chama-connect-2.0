@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 
 import { FormFieldError } from '#/components/forms/form-field-error'
 import { FormTextField } from '#/components/forms/form-text-field'
+import { selectFieldClass } from '#/components/forms/select-field-class'
 import { useRecordContributionMutation } from '#/lib/chama-queries'
 import { PAYMENT_METHODS, PAYMENT_METHOD_LABELS } from '#/lib/chama-types'
 import type { PaymentMethod } from '#/lib/chama-types'
@@ -30,14 +31,15 @@ import {
 import { Label } from '@/components/ui/label'
 
 const fieldOrder = ['amount', 'paymentMethod'] as const
+const fieldIds = {
+  amount: 'contribution-amount',
+  paymentMethod: 'contribution-payment-method',
+} as const
 
 const defaultValues = {
   amount: '',
   paymentMethod: 'CASH' as PaymentMethod,
 }
-
-const selectClass =
-  'h-auto w-full rounded-lg border border-emerald-200 bg-emerald-50/60 px-3 py-2 text-sm text-emerald-950 transition-colors focus-visible:border-emerald-500 focus-visible:ring-2 focus-visible:ring-emerald-500/30 focus-visible:outline-none dark:border-emerald-800/50 dark:bg-emerald-900/20 dark:text-emerald-100'
 
 function RecordContributionForm({
   chamaId,
@@ -62,7 +64,7 @@ function RecordContributionForm({
     }),
     validators: { onDynamic: schema },
     onSubmitInvalid: ({ formApi }) => {
-      focusFirstInvalidField(formApi.getAllErrors().fields)
+      focusFirstInvalidField(formApi.getAllErrors().fields, fieldIds)
     },
     onSubmit: async ({ value }) => {
       setApiError('')
@@ -162,7 +164,7 @@ function RecordContributionForm({
                     aria-describedby={
                       error ? 'contribution-payment-method-error' : undefined
                     }
-                    className={cn(selectClass, error && 'border-red-500')}
+                    className={cn(selectFieldClass, error && 'border-red-500')}
                   >
                     {PAYMENT_METHODS.map((method) => (
                       <option key={method} value={method}>

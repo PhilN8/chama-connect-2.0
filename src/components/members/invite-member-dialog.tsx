@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 
 import { FormFieldError } from '#/components/forms/form-field-error'
 import { FormTextField } from '#/components/forms/form-text-field'
+import { selectFieldClass } from '#/components/forms/select-field-class'
 import { useInviteMemberMutation } from '#/lib/chama-queries'
 import { CHAMA_ROLES, CHAMA_ROLE_LABELS } from '#/lib/chama-types'
 import type { ChamaRole } from '#/lib/chama-types'
@@ -29,14 +30,15 @@ import {
 import { Label } from '@/components/ui/label'
 
 const fieldOrder = ['email', 'role'] as const
+const fieldIds = {
+  email: 'invite-member-email',
+  role: 'invite-member-role',
+} as const
 
 const defaultValues: InvitationDraftInput = {
   email: '',
   role: 'MEMBER',
 }
-
-const selectClass =
-  'h-auto w-full rounded-lg border border-emerald-200 bg-emerald-50/60 px-3 py-2 text-sm text-emerald-950 transition-colors focus-visible:border-emerald-500 focus-visible:ring-2 focus-visible:ring-emerald-500/30 focus-visible:outline-none dark:border-emerald-800/50 dark:bg-emerald-900/20 dark:text-emerald-100'
 
 function InviteMemberForm({
   chamaId,
@@ -58,7 +60,7 @@ function InviteMemberForm({
     }),
     validators: { onDynamic: invitationDraftSchema },
     onSubmitInvalid: ({ formApi }) => {
-      focusFirstInvalidField(formApi.getAllErrors().fields)
+      focusFirstInvalidField(formApi.getAllErrors().fields, fieldIds)
     },
     onSubmit: async ({ value }) => {
       setApiError('')
@@ -124,6 +126,7 @@ function InviteMemberForm({
                 type="email"
                 inputMode="email"
                 autoComplete="off"
+                autoCorrect="off"
                 autoCapitalize="none"
                 spellCheck={false}
                 placeholder="member@example.com"
@@ -159,7 +162,7 @@ function InviteMemberForm({
                     aria-describedby={
                       error ? 'invite-member-role-error' : undefined
                     }
-                    className={cn(selectClass, error && 'border-red-500')}
+                    className={cn(selectFieldClass, error && 'border-red-500')}
                   >
                     {CHAMA_ROLES.map((role) => (
                       <option key={role} value={role}>

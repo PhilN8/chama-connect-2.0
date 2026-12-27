@@ -1,16 +1,14 @@
 import { useMemo, useState } from 'react'
-import {
-  createPaginatedRowModel,
-  createSortedRowModel,
-  flexRender,
-  rowPaginationFeature,
-  rowSortingFeature,
-  tableFeatures,
-  useTable,
-} from '@tanstack/react-table'
+import { useTable } from '@tanstack/react-table'
 import type { ColumnDef, SortingState } from '@tanstack/react-table'
-import { ArrowUpDown, Check, Loader2, X } from 'lucide-react'
+import { Check, Loader2, X } from 'lucide-react'
 
+import {
+  DataTable,
+  SortHeader,
+  sortableTableFeatures,
+} from '#/components/tables/data-table'
+import type { SortableTableFeatures } from '#/components/tables/data-table'
 import type {
   Contribution,
   ContributionDecision,
@@ -28,9 +26,9 @@ interface ContributionsTableProps {
   contributions: Contribution[]
   membersById: ReadonlyMap<string, Member>
   membersPending: boolean
-  canDecide: boolean
+  canVerifyOrReject: boolean
   currentUserId: string | undefined
-  pendingDecision: {
+  inFlightDecision: {
     contributionId: string
     action: ContributionDecision
   } | null
@@ -47,43 +45,13 @@ const statusClass: Record<Contribution['status'], string> = {
   REJECTED: 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-200',
 }
 
-const contributionsTableFeatures = tableFeatures({
-  rowSortingFeature,
-  rowPaginationFeature,
-  sortedRowModel: createSortedRowModel(),
-  paginatedRowModel: createPaginatedRowModel(),
-})
-
-type ContributionsTableFeatures = typeof contributionsTableFeatures
-
-function SortHeader({
-  label,
-  onToggle,
-}: {
-  label: string
-  onToggle: () => void
-}) {
-  return (
-    <Button
-      type="button"
-      variant="ghost"
-      size="sm"
-      onClick={onToggle}
-      className="-ml-2 h-auto px-2 py-1 font-semibold"
-    >
-      {label}
-      <ArrowUpDown className="size-3.5" />
-    </Button>
-  )
-}
-
 export function ContributionsTable({
   contributions,
   membersById,
   membersPending,
-  canDecide,
+  canVerifyOrReject,
   currentUserId,
-  pendingDecision,
+  inFlightDecision,
   onDecide,
 }: ContributionsTableProps) {
   const [sorting, setSorting] = useState<SortingState>([
@@ -92,13 +60,14 @@ export function ContributionsTable({
   const [pagination, setPagination] = useState({ pageIndex: 0, pageSize: 10 })
 
   const columns = useMemo<
-    ColumnDef<ContributionsTableFeatures, Contribution>[]
+    ColumnDef<SortableTableFeatures, Contribution>[]
   >(() => {
-    const baseColumns: ColumnDef<ContributionsTableFeatures, Contribution>[] = [
+    const contributorFor = (userId: string) => membersById.get(userId)
+    const baseColumns: ColumnDef<SortableTableFeatures, Contribution>[] = [
       {
         id: 'contributor',
         accessorFn: (row) =>
-          membersById.get(row.userId)?.name ?? 'Unknown contributor',
+          contributorFor(row.userId)?.name ?? 'Unknown contributor',
         header: ({ column }) => (
           <SortHeader
             label="Contributor"
@@ -108,7 +77,7 @@ export function ContributionsTable({
           />
         ),
         cell: ({ row }) => {
-          const member = membersById.get(row.original.userId)
+          const member = contributorFor(row.original.userId)
           if (!member) {
             return (
               <span className="text-zinc-500 dark:text-zinc-400">
@@ -182,7 +151,7 @@ export function ContributionsTable({
       },
     ]
 
-    if (!canDecide) return baseColumns
+    if (!canVerifyOrReject) return baseColumns
 
     return [
       ...baseColumns,
@@ -202,9 +171,12 @@ export function ContributionsTable({
             )
           }
 
-          const isDeciding = pendingDecision?.contributionId === contribution.id
-          const isBusy = pendingDecision !== null
-          const activeAction = isDeciding ? pendingDecision.action : null
+          const isDeciding =
+            inFlightDecision?.contributionId === contribution.id
+          const isBusy = inFlightDecision !== null
+          const activeAction = isDeciding ? inFlightDecision.action : null
+          const contributor =
+            contributorFor(contribution.userId)?.name ?? 'contributor'
 
           return (
             <div className="flex flex-wrap items-center gap-2">
@@ -214,9 +186,7 @@ export function ContributionsTable({
                 size="sm"
                 onClick={() => onDecide(contribution, 'VERIFIED')}
                 disabled={isBusy}
-                aria-label={`Verify contribution from ${
-                  membersById.get(contribution.userId)?.name ?? 'contributor'
-                }`}
+                aria-label={`Verify contribution from ${contributor}`}
                 className="h-auto border-emerald-200 px-3 py-1.5 text-emerald-700 hover:bg-emerald-50 hover:text-emerald-800 dark:border-emerald-900/40 dark:text-emerald-300 dark:hover:bg-emerald-950/20"
               >
                 {activeAction === 'VERIFIED' ? (
@@ -232,9 +202,7 @@ export function ContributionsTable({
                 size="sm"
                 onClick={() => onDecide(contribution, 'REJECTED')}
                 disabled={isBusy}
-                aria-label={`Reject contribution from ${
-                  membersById.get(contribution.userId)?.name ?? 'contributor'
-                }`}
+                aria-label={`Reject contribution from ${contributor}`}
                 className="h-auto border-red-200 px-3 py-1.5 text-red-700 hover:bg-red-50 hover:text-red-800 dark:border-red-900/40 dark:text-red-300 dark:hover:bg-red-950/20"
               >
                 {activeAction === 'REJECTED' ? (
@@ -250,16 +218,16 @@ export function ContributionsTable({
       },
     ]
   }, [
-    canDecide,
+    canVerifyOrReject,
     currentUserId,
+    inFlightDecision,
     membersById,
     membersPending,
     onDecide,
-    pendingDecision,
   ])
 
   const table = useTable({
-    features: contributionsTableFeatures,
+    features: sortableTableFeatures,
     data: contributions,
     columns,
     state: { sorting, pagination },
@@ -267,109 +235,17 @@ export function ContributionsTable({
     onPaginationChange: setPagination,
   })
 
-  const rows = table.getRowModel().rows
-
   return (
-    <div>
-      <div className="overflow-x-auto rounded-xl border border-zinc-200 dark:border-zinc-800">
-        <table className="min-w-full text-sm">
-          <thead className="bg-zinc-50 dark:bg-zinc-950">
-            {table.getHeaderGroups().map((headerGroup) => (
-              <tr key={headerGroup.id}>
-                {headerGroup.headers.map((header) => (
-                  <th
-                    key={header.id}
-                    scope="col"
-                    className="px-4 py-3 text-left font-semibold text-zinc-700 dark:text-zinc-200"
-                  >
-                    {header.isPlaceholder
-                      ? null
-                      : flexRender(
-                          header.column.columnDef.header,
-                          header.getContext(),
-                        )}
-                  </th>
-                ))}
-              </tr>
-            ))}
-          </thead>
-          <tbody>
-            {rows.length === 0 && (
-              <tr>
-                <td
-                  colSpan={columns.length}
-                  className="px-4 py-10 text-center text-sm text-zinc-500 dark:text-zinc-400"
-                >
-                  No contributions found for this filter.
-                </td>
-              </tr>
-            )}
-            {rows.map((row) => (
-              <tr
-                key={row.id}
-                className="border-t border-zinc-200 transition-colors hover:bg-zinc-50 dark:border-zinc-800 dark:hover:bg-zinc-950"
-              >
-                {row.getAllCells().map((cell) => (
-                  <td
-                    key={cell.id}
-                    className="px-4 py-3 align-middle whitespace-nowrap"
-                  >
-                    {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-
-      <div className="mt-4 flex flex-col gap-3 text-sm text-zinc-600 sm:flex-row sm:items-center sm:justify-between dark:text-zinc-400">
-        <div>
-          Showing {rows.length} of {contributions.length} contributions
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <label
-            htmlFor="contributions-page-size"
-            className="text-xs font-medium"
-          >
-            Rows
-          </label>
-          <select
-            id="contributions-page-size"
-            value={table.state.pagination.pageSize}
-            onChange={(event) => table.setPageSize(Number(event.target.value))}
-            className="rounded-md border border-zinc-300 bg-white px-2 py-1 text-xs dark:border-zinc-700 dark:bg-zinc-950"
-          >
-            <option value={5}>5</option>
-            <option value={10}>10</option>
-            <option value={20}>20</option>
-          </select>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => table.previousPage()}
-            disabled={!table.getCanPreviousPage()}
-            className="h-auto px-3 py-1.5 text-xs"
-          >
-            Previous
-          </Button>
-          <span className="text-xs font-medium">
-            Page {table.state.pagination.pageIndex + 1} of{' '}
-            {Math.max(1, table.getPageCount())}
-          </span>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => table.nextPage()}
-            disabled={!table.getCanNextPage()}
-            className="h-auto px-3 py-1.5 text-xs"
-          >
-            Next
-          </Button>
-        </div>
-      </div>
-    </div>
+    <DataTable
+      table={table}
+      columnCount={columns.length}
+      caption="Chama contributions"
+      captionId="contributions-table-caption"
+      emptyMessage="No contributions found for this filter."
+      itemLabel="contributions"
+      totalCount={contributions.length}
+      pageSizeSelectId="contributions-page-size"
+      pageSizeSelectName="contributionsPageSize"
+    />
   )
 }

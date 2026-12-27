@@ -3,12 +3,18 @@ import { Link, createFileRoute } from '@tanstack/react-router'
 import { AlertCircle, Loader2, Search, Users } from 'lucide-react'
 
 import { useActiveChama } from '#/components/dashboard/active-chama-provider'
+import { selectFieldClass } from '#/components/forms/select-field-class'
 import { DeactivateMemberDialog } from '#/components/members/deactivate-member-dialog'
 import { InviteMemberDialog } from '#/components/members/invite-member-dialog'
 import { MembersTable } from '#/components/members/members-table'
+import { toMembersSearchParams } from '#/lib/chama-api'
 import type { Member } from '#/lib/chama-api'
 import { useChamaMembersQuery } from '#/lib/chama-queries'
-import { CHAMA_ROLES, CHAMA_ROLE_LABELS } from '#/lib/chama-types'
+import {
+  CHAMA_ROLE_CAPABILITIES,
+  CHAMA_ROLES,
+  CHAMA_ROLE_LABELS,
+} from '#/lib/chama-types'
 import type { ChamaRole } from '#/lib/chama-types'
 import { getErrorMessage } from '#/lib/errors'
 import { useSession } from '#/lib/session'
@@ -35,9 +41,6 @@ const ROLE_FILTER_LABELS: Record<ChamaRole, string> = {
   SECRETARY: 'Secretaries',
   MEMBER: 'Members',
 }
-
-const filterSelectClass =
-  'h-auto rounded-lg border border-emerald-200 bg-emerald-50/60 px-3 py-2 text-sm text-emerald-950 transition-colors focus-visible:border-emerald-500 focus-visible:ring-2 focus-visible:ring-emerald-500/30 focus-visible:outline-none dark:border-emerald-800/50 dark:bg-emerald-900/20 dark:text-emerald-100'
 
 function useDebouncedValue<T>(value: T, delayMs: number): T {
   const [debounced, setDebounced] = useState(value)
@@ -66,7 +69,14 @@ function MembersPage() {
     [search, roleFilter],
   )
   const membersQuery = useChamaMembersQuery(activeChama?.id ?? null, params)
-  const isAdmin = activeMembership?.role === 'ADMIN'
+  const role = activeMembership?.role
+  const canManageMembers = role
+    ? CHAMA_ROLE_CAPABILITIES[role].inviteMembers
+    : false
+  const tableFilterKey = toMembersSearchParams({
+    search: search || undefined,
+    role: roleFilter || undefined,
+  }).toString()
 
   const handleDeactivate = useCallback((member: Member) => {
     setMemberToDeactivate(member)
@@ -138,46 +148,54 @@ function MembersPage() {
       {!isLoading && !isError && activeChama && (
         <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm sm:p-6 dark:border-zinc-800 dark:bg-zinc-900">
           <div className="mb-5 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-            <div className="grid flex-1 gap-3 sm:grid-cols-[minmax(0,1fr)_12rem]">
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="members-search">Search</Label>
-                <div className="relative">
-                  <Search
-                    aria-hidden="true"
-                    className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-emerald-700/60 dark:text-emerald-300/60"
-                  />
-                  <Input
-                    id="members-search"
-                    type="search"
-                    value={searchInput}
-                    onChange={(event) => setSearchInput(event.target.value)}
-                    placeholder="Search by name or email"
-                    className="h-auto rounded-lg border-emerald-200 bg-emerald-50/60 py-2 pr-4 pl-9 dark:border-emerald-800/50 dark:bg-emerald-900/20"
-                  />
+            <search className="flex-1">
+              <fieldset className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_12rem]">
+                <legend className="sr-only">Filter members</legend>
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="members-search">Search</Label>
+                  <div className="relative">
+                    <Search
+                      aria-hidden="true"
+                      className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-emerald-700/60 dark:text-emerald-300/60"
+                    />
+                    <Input
+                      id="members-search"
+                      name="memberSearch"
+                      type="search"
+                      autoCorrect="off"
+                      autoCapitalize="none"
+                      spellCheck={false}
+                      value={searchInput}
+                      onChange={(event) => setSearchInput(event.target.value)}
+                      placeholder="Search by name or email"
+                      className="h-auto rounded-lg border-emerald-200 bg-emerald-50/60 py-2 pr-4 pl-9 dark:border-emerald-800/50 dark:bg-emerald-900/20"
+                    />
+                  </div>
                 </div>
-              </div>
 
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="members-role-filter">Role</Label>
-                <select
-                  id="members-role-filter"
-                  value={roleFilter}
-                  onChange={(event) =>
-                    setRoleFilter(event.target.value as ChamaRole | '')
-                  }
-                  className={filterSelectClass}
-                >
-                  <option value="">All Roles</option>
-                  {CHAMA_ROLES.map((role) => (
-                    <option key={role} value={role}>
-                      {ROLE_FILTER_LABELS[role]}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="members-role-filter">Role</Label>
+                  <select
+                    id="members-role-filter"
+                    name="memberRole"
+                    value={roleFilter}
+                    onChange={(event) =>
+                      setRoleFilter(event.target.value as ChamaRole | '')
+                    }
+                    className={selectFieldClass}
+                  >
+                    <option value="">All Roles</option>
+                    {CHAMA_ROLES.map((option) => (
+                      <option key={option} value={option}>
+                        {ROLE_FILTER_LABELS[option]}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </fieldset>
+            </search>
 
-            {isAdmin && (
+            {canManageMembers && (
               <InviteMemberDialog
                 chamaId={activeChama.id}
                 chamaName={activeChama.name}
@@ -236,9 +254,9 @@ function MembersPage() {
 
           {membersQuery.data && !membersQuery.isError && (
             <MembersTable
-              key={`${activeChama.id}:${search}:${roleFilter}`}
+              key={`${activeChama.id}:${tableFilterKey}`}
               members={membersQuery.data}
-              isAdmin={isAdmin}
+              role={role}
               currentUserId={user?.id}
               onDeactivate={handleDeactivate}
             />
