@@ -129,9 +129,12 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
       }
 
       setSidebarOpen(false)
-      queryClient.clear()
+      await queryClient.cancelQueries()
       toast.success('Signed out successfully')
       await router.navigate({ to: '/sign-in' })
+      // Clear cached private data only after dashboard observers unmount so
+      // they cannot refetch authenticated queries without a session.
+      queryClient.clear()
     } catch {
       toast.error('Could not sign out', {
         description: 'Please try again.',
