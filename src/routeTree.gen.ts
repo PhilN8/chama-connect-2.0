@@ -10,7 +10,17 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as ContactRouteImport } from './routes/contact'
+import { Route as DashboardRouteRouteImport } from './routes/dashboard/route'
+import { Route as OnboardChamaRouteImport } from './routes/onboard-chama'
+import { Route as SignInRouteImport } from './routes/sign-in'
+import { Route as SignUpRouteImport } from './routes/sign-up'
 import { Route as ApiContributionsRouteImport } from './routes/api/contributions'
+import { Route as DashboardIndexRouteImport } from './routes/dashboard/index'
+import { Route as DashboardContributionsRouteImport } from './routes/dashboard/contributions'
+import { Route as DashboardMembersRouteImport } from './routes/dashboard/members'
+import { Route as DashboardOnboardChamaRouteImport } from './routes/dashboard/onboard-chama'
+import { Route as DashboardProfileRouteImport } from './routes/dashboard/profile'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiChamaCreateRouteImport } from './routes/api/chama/create'
 import { Route as ApiChamaMembershipsRouteImport } from './routes/api/chama/memberships'
@@ -30,10 +40,60 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ContactRoute = ContactRouteImport.update({
+  id: '/contact',
+  path: '/contact',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DashboardRouteRoute = DashboardRouteRouteImport.update({
+  id: '/dashboard',
+  path: '/dashboard',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OnboardChamaRoute = OnboardChamaRouteImport.update({
+  id: '/onboard-chama',
+  path: '/onboard-chama',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SignInRoute = SignInRouteImport.update({
+  id: '/sign-in',
+  path: '/sign-in',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SignUpRoute = SignUpRouteImport.update({
+  id: '/sign-up',
+  path: '/sign-up',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiContributionsRoute = ApiContributionsRouteImport.update({
   id: '/api/contributions',
   path: '/api/contributions',
   getParentRoute: () => rootRouteImport,
+} as any)
+const DashboardIndexRoute = DashboardIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => DashboardRouteRoute,
+} as any)
+const DashboardContributionsRoute = DashboardContributionsRouteImport.update({
+  id: '/contributions',
+  path: '/contributions',
+  getParentRoute: () => DashboardRouteRoute,
+} as any)
+const DashboardMembersRoute = DashboardMembersRouteImport.update({
+  id: '/members',
+  path: '/members',
+  getParentRoute: () => DashboardRouteRoute,
+} as any)
+const DashboardOnboardChamaRoute = DashboardOnboardChamaRouteImport.update({
+  id: '/onboard-chama',
+  path: '/onboard-chama',
+  getParentRoute: () => DashboardRouteRoute,
+} as any)
+const DashboardProfileRoute = DashboardProfileRouteImport.update({
+  id: '/profile',
+  path: '/profile',
+  getParentRoute: () => DashboardRouteRoute,
 } as any)
 const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   id: '/api/auth/$',
@@ -107,7 +167,17 @@ const ApiChamaMembershipsIdDeactivateRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/dashboard': typeof DashboardRouteRouteWithChildren
+  '/contact': typeof ContactRoute
+  '/onboard-chama': typeof OnboardChamaRoute
+  '/sign-in': typeof SignInRoute
+  '/sign-up': typeof SignUpRoute
   '/api/contributions': typeof ApiContributionsRouteWithChildren
+  '/dashboard/contributions': typeof DashboardContributionsRoute
+  '/dashboard/members': typeof DashboardMembersRoute
+  '/dashboard/onboard-chama': typeof DashboardOnboardChamaRoute
+  '/dashboard/profile': typeof DashboardProfileRoute
+  '/dashboard/': typeof DashboardIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/chama/create': typeof ApiChamaCreateRoute
   '/api/chama/memberships': typeof ApiChamaMembershipsRouteWithChildren
@@ -124,7 +194,16 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/contact': typeof ContactRoute
+  '/onboard-chama': typeof OnboardChamaRoute
+  '/sign-in': typeof SignInRoute
+  '/sign-up': typeof SignUpRoute
   '/api/contributions': typeof ApiContributionsRouteWithChildren
+  '/dashboard/contributions': typeof DashboardContributionsRoute
+  '/dashboard/members': typeof DashboardMembersRoute
+  '/dashboard/onboard-chama': typeof DashboardOnboardChamaRoute
+  '/dashboard/profile': typeof DashboardProfileRoute
+  '/dashboard': typeof DashboardIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/chama/create': typeof ApiChamaCreateRoute
   '/api/chama/memberships': typeof ApiChamaMembershipsRouteWithChildren
@@ -142,7 +221,17 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/dashboard': typeof DashboardRouteRouteWithChildren
+  '/contact': typeof ContactRoute
+  '/onboard-chama': typeof OnboardChamaRoute
+  '/sign-in': typeof SignInRoute
+  '/sign-up': typeof SignUpRoute
   '/api/contributions': typeof ApiContributionsRouteWithChildren
+  '/dashboard/contributions': typeof DashboardContributionsRoute
+  '/dashboard/members': typeof DashboardMembersRoute
+  '/dashboard/onboard-chama': typeof DashboardOnboardChamaRoute
+  '/dashboard/profile': typeof DashboardProfileRoute
+  '/dashboard/': typeof DashboardIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/chama/create': typeof ApiChamaCreateRoute
   '/api/chama/memberships': typeof ApiChamaMembershipsRouteWithChildren
@@ -161,7 +250,17 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/dashboard'
+    | '/contact'
+    | '/onboard-chama'
+    | '/sign-in'
+    | '/sign-up'
     | '/api/contributions'
+    | '/dashboard/contributions'
+    | '/dashboard/members'
+    | '/dashboard/onboard-chama'
+    | '/dashboard/profile'
+    | '/dashboard/'
     | '/api/auth/$'
     | '/api/chama/create'
     | '/api/chama/memberships'
@@ -178,7 +277,16 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/contact'
+    | '/onboard-chama'
+    | '/sign-in'
+    | '/sign-up'
     | '/api/contributions'
+    | '/dashboard/contributions'
+    | '/dashboard/members'
+    | '/dashboard/onboard-chama'
+    | '/dashboard/profile'
+    | '/dashboard'
     | '/api/auth/$'
     | '/api/chama/create'
     | '/api/chama/memberships'
@@ -195,7 +303,17 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/dashboard'
+    | '/contact'
+    | '/onboard-chama'
+    | '/sign-in'
+    | '/sign-up'
     | '/api/contributions'
+    | '/dashboard/contributions'
+    | '/dashboard/members'
+    | '/dashboard/onboard-chama'
+    | '/dashboard/profile'
+    | '/dashboard/'
     | '/api/auth/$'
     | '/api/chama/create'
     | '/api/chama/memberships'
@@ -213,6 +331,11 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  DashboardRouteRoute: typeof DashboardRouteRouteWithChildren
+  ContactRoute: typeof ContactRoute
+  OnboardChamaRoute: typeof OnboardChamaRoute
+  SignInRoute: typeof SignInRoute
+  SignUpRoute: typeof SignUpRoute
   ApiContributionsRoute: typeof ApiContributionsRouteWithChildren
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiChamaCreateRoute: typeof ApiChamaCreateRoute
@@ -236,12 +359,82 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/contact': {
+      id: '/contact'
+      path: '/contact'
+      fullPath: '/contact'
+      preLoaderRoute: typeof ContactRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/dashboard': {
+      id: '/dashboard'
+      path: '/dashboard'
+      fullPath: '/dashboard'
+      preLoaderRoute: typeof DashboardRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/onboard-chama': {
+      id: '/onboard-chama'
+      path: '/onboard-chama'
+      fullPath: '/onboard-chama'
+      preLoaderRoute: typeof OnboardChamaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sign-in': {
+      id: '/sign-in'
+      path: '/sign-in'
+      fullPath: '/sign-in'
+      preLoaderRoute: typeof SignInRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sign-up': {
+      id: '/sign-up'
+      path: '/sign-up'
+      fullPath: '/sign-up'
+      preLoaderRoute: typeof SignUpRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/contributions': {
       id: '/api/contributions'
       path: '/api/contributions'
       fullPath: '/api/contributions'
       preLoaderRoute: typeof ApiContributionsRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/dashboard/': {
+      id: '/dashboard/'
+      path: '/'
+      fullPath: '/dashboard/'
+      preLoaderRoute: typeof DashboardIndexRouteImport
+      parentRoute: typeof DashboardRouteRoute
+    }
+    '/dashboard/contributions': {
+      id: '/dashboard/contributions'
+      path: '/contributions'
+      fullPath: '/dashboard/contributions'
+      preLoaderRoute: typeof DashboardContributionsRouteImport
+      parentRoute: typeof DashboardRouteRoute
+    }
+    '/dashboard/members': {
+      id: '/dashboard/members'
+      path: '/members'
+      fullPath: '/dashboard/members'
+      preLoaderRoute: typeof DashboardMembersRouteImport
+      parentRoute: typeof DashboardRouteRoute
+    }
+    '/dashboard/onboard-chama': {
+      id: '/dashboard/onboard-chama'
+      path: '/onboard-chama'
+      fullPath: '/dashboard/onboard-chama'
+      preLoaderRoute: typeof DashboardOnboardChamaRouteImport
+      parentRoute: typeof DashboardRouteRoute
+    }
+    '/dashboard/profile': {
+      id: '/dashboard/profile'
+      path: '/profile'
+      fullPath: '/dashboard/profile'
+      preLoaderRoute: typeof DashboardProfileRouteImport
+      parentRoute: typeof DashboardRouteRoute
     }
     '/api/auth/$': {
       id: '/api/auth/$'
@@ -337,6 +530,26 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface DashboardRouteRouteChildren {
+  DashboardContributionsRoute: typeof DashboardContributionsRoute
+  DashboardMembersRoute: typeof DashboardMembersRoute
+  DashboardOnboardChamaRoute: typeof DashboardOnboardChamaRoute
+  DashboardProfileRoute: typeof DashboardProfileRoute
+  DashboardIndexRoute: typeof DashboardIndexRoute
+}
+
+const DashboardRouteRouteChildren: DashboardRouteRouteChildren = {
+  DashboardContributionsRoute: DashboardContributionsRoute,
+  DashboardMembersRoute: DashboardMembersRoute,
+  DashboardOnboardChamaRoute: DashboardOnboardChamaRoute,
+  DashboardProfileRoute: DashboardProfileRoute,
+  DashboardIndexRoute: DashboardIndexRoute,
+}
+
+const DashboardRouteRouteWithChildren = DashboardRouteRoute._addFileChildren(
+  DashboardRouteRouteChildren,
+)
+
 interface ApiContributionsRouteChildren {
   ApiContributionsIdVerifyRoute: typeof ApiContributionsIdVerifyRoute
 }
@@ -361,6 +574,11 @@ const ApiChamaMembershipsRouteWithChildren =
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  DashboardRouteRoute: DashboardRouteRouteWithChildren,
+  ContactRoute: ContactRoute,
+  OnboardChamaRoute: OnboardChamaRoute,
+  SignInRoute: SignInRoute,
+  SignUpRoute: SignUpRoute,
   ApiContributionsRoute: ApiContributionsRouteWithChildren,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiChamaCreateRoute: ApiChamaCreateRoute,

@@ -25,6 +25,7 @@ export default [
       '.tanstack/**',
       '.agents/**',
       '.scratch/**',
+      'to_add/**',
       'coverage/**',
     ],
   },
